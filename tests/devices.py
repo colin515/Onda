@@ -78,7 +78,8 @@ for k, d in s.blue.devices.items():
         d["cells"] = {}
         d["profiles"] = {}
         d["codecs"] = {}
-s.blue.devices["keyboard"]["id"] = "keyboard"
+for i, key in enumerate(("nothing", "mouse", "jabra"), 1):
+    s.blue.devices[key]["address"] = f"00:11:22:33:44:{i:02d}"
 s.blue.devices["mouse"].update(connected=True, cells={"Device": [91, False]})
 s.settings["favourites"].append("jabra")
 s.blue.devices.pop("keyboard")
@@ -99,14 +100,62 @@ async def poll():
 s.poll = s.mixers = poll
 
 
+s.mixer.items[0]["key"] = "bluez_output.00_11_22_33_44_01.1"
+s.mixer.items.append(
+    dict(
+        id="sink:internal",
+        key="internal",
+        name="Laptop speakers",
+        active=False,
+        volume=50,
+        kind="sink",
+        mute=False,
+    )
+)
+
+
 async def action(path, op, value):
+    if op == "scan":
+        s.blue.adapters[path]["scanning"] = value != "stop"
+        if value == "auto":
+            s.blue.adapters["usb"] = dict(
+                id="usb", name="USB", power=True, scanning=False
+            )
+        elif value == "stop":
+            s.blue.adapters.pop("usb", None)
+        return
+    if op == "power":
+        s.blue.adapters[path]["power"] = value
+        return
+    d = s.blue.devices[path]
     if op == "pair":
         await s.agent.ask(path, "confirm", "042197")
-    elif op == "mode":
-        s.blue.devices[path]["mode"] = value
-    elif op == "scan":
-        s.blue.adapters[path]["scanning"] = value != "stop"
+        d.update(paired=True, connected=True)
+    elif op in ("connect", "disconnect"):
+        d["connected"] = op == "connect"
+    elif op in ("mode", "codec", "latency", "profile", "trust", "rename"):
+        d[{"trust": "trusted", "rename": "name"}.get(op, op)] = value
+    elif op == "forget":
+        d.update(paired=False, connected=False, trusted=False)
+    else:
+        raise ValueError(op)
 
 
+async def mixer(op, key, value):
+    selected = next(c for c in s.mixer.items if c["id"] == key)
+    if op == "route":
+        for c in s.mixer.items:
+            if c["kind"] == selected["kind"]:
+                c["active"] = c is selected
+    else:
+        selected[op] = value
+
+
+async def apply(settings):
+    s.audio.live = settings.copy()
+
+
+s.audio.apply = apply
+s.mixer.set = mixer
 s.blue.action = action
 asyncio.run(s.main())

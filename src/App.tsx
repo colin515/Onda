@@ -127,6 +127,32 @@ export default function App() {
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, []);
+  const previous = useRef(0);
+  if (tab < 2) previous.current = tab;
+  useEffect(() => {
+    const navigate = (e: KeyboardEvent) => {
+      if (
+        !e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      if (!["1", "2", "f"].includes(e.key)) return;
+      e.preventDefault();
+      menu(false);
+      go(e.key === "2" ? 1 : 0);
+      if (e.key === "f")
+        requestAnimationFrame(() =>
+          document
+            .querySelector<HTMLInputElement>('input[type="search"]')
+            ?.select(),
+        );
+    };
+    document.addEventListener("keydown", navigate);
+    return () => document.removeEventListener("keydown", navigate);
+  }, []);
   const View = [
     BluetoothView,
     AudioGuardView,
@@ -143,25 +169,26 @@ export default function App() {
       }}
     >
       <header>
-        <div className="brand">
-          {tab > 1 ? (
-            <button aria-label="Back" onClick={() => go(0)}>
-              <ArrowLeft />
-            </button>
-          ) : (
-            <span className="logo">
-              <Bluetooth size={21} />
-            </span>
-          )}
-          Onda
-        </div>
-        <nav>
+        {tab > 1 && (
+          <button
+            aria-label="Back"
+            className="flat"
+            onClick={() => go(previous.current)}
+          >
+            <ArrowLeft />
+          </button>
+        )}
+        <nav aria-label="Main">
           {[Bluetooth, Volume2].map((Icon, i) => (
             <button
               key={i}
               aria-current={tab === i ? "page" : undefined}
+              aria-keyshortcuts={i ? "Control+2" : "Control+1"}
               className={"nav " + (tab === i ? "active" : "")}
-              onClick={() => go(i)}
+              onClick={() => {
+                menu(false);
+                go(i);
+              }}
             >
               <Icon />
               {i ? "Audio" : "Bluetooth"}
@@ -180,6 +207,7 @@ export default function App() {
             </button>
           )}
           <button
+            className="flat"
             aria-label="Menu"
             aria-expanded={open}
             onClick={() => menu(!open)}

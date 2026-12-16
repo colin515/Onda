@@ -400,7 +400,7 @@ export function Tools() {
           </label>
         </Row>
         <Row
-          name="Onda 2.0.0"
+          name="Onda 2.1.0"
           info={update || "Follows your desktop appearance."}
         >
           <button onClick={async () => check(await window.onda.check())}>

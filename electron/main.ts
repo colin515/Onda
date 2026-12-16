@@ -10,6 +10,7 @@ import {
   shell,
   nativeTheme,
 } from "electron";
+import { createInterface } from "node:readline";
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
 import { createHmac } from "node:crypto";
@@ -73,21 +74,6 @@ else {
       (_wc, _permission, respond) => respond(false),
     );
     Menu.setApplicationMenu(null);
-    if (process.env.XDG_CURRENT_DESKTOP?.toLowerCase().includes("cinnamon")) {
-      const schema = "org.cinnamon.desktop.interface";
-      const syncTheme = () =>
-        execFile("gsettings", ["get", schema, "gtk-theme"], (err, name) => {
-          if (!err)
-            nativeTheme.themeSource = /dark/i.test(name) ? "dark" : "system";
-        });
-      syncTheme();
-      const changes = spawn("gsettings", ["monitor", schema, "gtk-theme"]);
-      changes.stdout.on("data", syncTheme);
-      changes.on("error", () => {
-        nativeTheme.themeSource = "system";
-      });
-      app.on("before-quit", () => changes.kill());
-    }
     const icon = nativeImage.createFromPath(
       join(app.getAppPath(), "packaging/onda.png"),
     );
@@ -107,6 +93,29 @@ else {
         backgroundThrottling: false,
       },
     });
+    const gtk = spawn(
+      "/usr/bin/python3",
+      ["-I", "-B", join(app.getAppPath(), "packaging/theme.py")],
+      { stdio: ["ignore", "pipe", "ignore"] },
+    );
+    let palette: unknown;
+    gtk.on("error", (error) =>
+      console.warn("GTK appearance unavailable", error.message),
+    );
+    const sendPalette = () => {
+      if (palette && !main.isDestroyed())
+        main.webContents.send("palette", palette);
+    };
+    createInterface({ input: gtk.stdout }).on("line", (line) => {
+      try {
+        palette = JSON.parse(line);
+        sendPalette();
+      } catch {
+        console.warn("Invalid GTK response");
+      }
+    });
+    main.webContents.on("did-finish-load", sendPalette);
+    app.once("before-quit", () => gtk.kill());
     main.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     main.webContents.on("will-navigate", (e) => e.preventDefault());
     main.on("close", (e) => {

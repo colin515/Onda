@@ -3,16 +3,18 @@
 }
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f1f2f1, #252525);
-  --bar: light-dark(#e7e9e7, #303030);
-  --card: light-dark(white, #343434);
-  --text: light-dark(#282d2b, #f3f3f3);
-  --sub: light-dark(#626964, #c0c4c0);
-  --line: light-dark(#d4d8d4, #494b49);
-  --input: light-dark(#fafafa, #414141);
-  --hover: light-dark(#e6eae6, #525252);
+  --bg: light-dark(#f1f1f1, #262626);
+  --card: light-dark(#fff, #343434);
+  --text: light-dark(#2b2b2b, #f3f3f3);
+  --line: light-dark(#d3d3d3, #515151);
+  --bar: color-mix(in srgb, var(--bg), var(--text) 4%);
+  --sub: color-mix(in srgb, var(--text) 74%, var(--card));
+  --input: color-mix(in srgb, var(--card), var(--text) 3%);
+  --hover: color-mix(in srgb, var(--card), var(--text) 10%);
   --accent: #397d42;
-  --soft: light-dark(#e2f1df, #344c36);
+  --selected: white;
+  --soft: color-mix(in srgb, var(--accent) 13%, var(--card));
+  --icon: color-mix(in srgb, var(--accent) 65%, var(--text));
   font:
     14px Ubuntu,
     Cantarell,
@@ -43,8 +45,9 @@ input:not([type="range"]),
 textarea {
   border: 1px solid var(--line);
   background: var(--input);
-  border-radius: 6px;
-  padding: 7px 12px;
+  border-radius: 4px;
+  padding: 5px 11px;
+  min-height: 31px;
   box-shadow: 0 1px 2px #00000009;
 }
 button,
@@ -52,12 +55,11 @@ button,
 select,
 summary {
   cursor: pointer;
-  font-size: 13px;
+  font-size: 0.929rem;
 }
 button,
 .button,
 header,
-.brand,
 nav,
 .options,
 .row,
@@ -102,16 +104,14 @@ select:disabled {
   cursor: default;
 }
 :focus-visible {
-  outline: 2px solid #72b36a;
+  outline: 2px solid var(--icon);
   outline-offset: 2px;
 }
 button.primary,
-button.active,
 .segment button[aria-pressed="true"],
-.switch.on,
-.logo {
+.switch.on {
   background: var(--accent);
-  color: white;
+  color: var(--selected);
   border-color: #0001;
 }
 .primary:hover,
@@ -131,52 +131,60 @@ button.active,
   background: transparent;
 }
 header {
-  height: 58px;
-  padding: 0 20px;
+  height: 45px;
+  padding: 0 10px;
   background: var(--bar);
   border-bottom: 1px solid var(--line);
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
   position: relative;
   z-index: 3;
-}
-.brand {
-  font-weight: 600;
-  font-size: 17px;
-}
-.logo {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 7px;
 }
 nav,
 .segment {
   gap: 0;
 }
-nav button {
-  padding: 8px 19px;
+nav {
+  height: 100%;
 }
-nav button,
+nav button {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 0 18px;
+  background: transparent;
+  color: var(--sub);
+  box-shadow: none;
+}
+nav .active {
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 -3px var(--accent);
+}
+nav button:focus-visible {
+  outline-offset: -4px;
+}
 .segment button {
   border-radius: 0;
 }
-nav button:first-child,
-.segment button:first-child {
-  border-radius: 6px 0 0 6px;
+.segment button + button {
+  margin-left: -1px;
 }
-nav button:last-child,
+.segment button:first-child {
+  border-radius: 4px 0 0 4px;
+}
 .segment button:last-child {
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 4px 4px 0;
+}
+.segment button[aria-pressed="true"] {
+  z-index: 1;
 }
 .options {
-  justify-self: end;
+  margin-left: auto;
   position: relative;
 }
 .menu {
   position: absolute;
-  top: 40px;
+  top: 35px;
   right: 0;
   min-width: 208px;
   background: var(--card);
@@ -188,17 +196,17 @@ nav button:last-child,
 .menu button {
   width: 100%;
   justify-content: start;
-  padding: 10px;
+  padding: 8px;
 }
 main {
-  height: calc(100vh - 58px);
+  height: calc(100vh - 45px);
   overflow: auto;
   scrollbar-width: thin;
 }
 article {
   max-width: 1140px;
   margin: auto;
-  padding: 26px clamp(18px, 4vw, 62px) 45px;
+  padding: 16px clamp(12px, 2.4vw, 36px) 15px;
 }
 h2,
 h3,
@@ -206,19 +214,19 @@ p {
   margin: 0;
 }
 h2 {
-  font-size: 23px;
+  font-size: 1.286rem;
   font-weight: 600;
-  letter-spacing: -0.55px;
+  letter-spacing: -0.2px;
 }
 h3 {
-  font-size: 14px;
+  font-size: 1rem;
   font-weight: 600;
-  margin: 0 0 9px 1px;
+  margin: 0 0 6px 1px;
 }
 p,
 small {
   color: var(--sub);
-  font-size: 12px;
+  font-size: 0.857rem;
   font-weight: 400;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -252,7 +260,7 @@ select {
   max-width: 145px;
 }
 .search {
-  margin: 18px 0 0;
+  margin: 12px 0 0;
 }
 .search label {
   position: relative;
@@ -269,16 +277,15 @@ select {
   background: var(--card);
 }
 section {
-  margin-top: 22px;
+  margin-top: 16px;
 }
 .group,
 .empty,
 dialog {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: 0 1px 3px #00000007;
-  padding: 0 17px;
+  border-radius: 6px;
+  padding: 0 13px;
 }
 .deviceCard + .deviceCard,
 .row + .row,
@@ -290,8 +297,8 @@ pre + pre {
   border-top: 1px solid var(--line);
 }
 .row {
-  min-height: 54px;
-  padding: 11px 0;
+  min-height: 46px;
+  padding: 7px 0;
 }
 .label {
   margin-right: auto;
@@ -303,17 +310,18 @@ pre + pre {
   margin-top: 4px;
 }
 .summary {
-  min-height: 76px;
-  padding: 12px 0;
+  min-height: 59px;
+  padding: 8px 0;
+  gap: 6px;
 }
 .device {
   padding: 0;
-  gap: 14px;
+  gap: 10px;
   text-align: left;
   justify-content: start;
   min-width: 142px;
   flex: 1;
-  font-size: 14px;
+  font-size: 1rem;
   white-space: normal;
 }
 .device:hover {
@@ -321,41 +329,41 @@ pre + pre {
   text-decoration: underline;
 }
 .symbol {
-  width: 44px;
-  height: 44px;
+  width: 34px;
   display: grid;
   place-items: center;
-  background: var(--bg);
-  border-radius: 50%;
+  color: var(--sub);
   flex: none;
 }
-.symbol.online,
+.symbol.online {
+  color: var(--icon);
+}
 .hint {
   background: var(--soft);
 }
-.symbol.online {
-  color: light-dark(#326936, #a2d991);
-}
 .symbol svg {
-  width: 26px;
-  height: 26px;
+  width: 25px;
+  height: 25px;
+}
+.connection {
+  min-width: 7em;
 }
 .identity {
   display: grid;
-  gap: 4px;
+  gap: 1px;
   overflow-wrap: anywhere;
   min-width: 0;
 }
 .identity i {
   display: inline-block;
-  background: #60ad57;
+  background: var(--accent);
   width: 8px;
   height: 8px;
   border-radius: 50%;
   margin-right: 6px;
 }
 .battery {
-  font-size: 12px;
+  font-size: 0.857rem;
   color: var(--sub);
   gap: 10px;
 }
@@ -364,43 +372,83 @@ pre + pre {
   font-weight: 500;
 }
 .flat {
-  padding: 7px;
+  padding: 5px;
 }
 .modes {
-  padding: 0 0 15px 58px;
+  padding: 0 0 11px 45px;
 }
 .details {
   padding: 6px 0 10px;
 }
 .link {
   color: var(--sub);
-  margin-top: 12px;
-  padding: 6px;
+  margin-top: 6px;
+  padding: 5px;
+  max-width: 100%;
+}
+.link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cell {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.cell svg {
+  width: 12px;
+  height: 12px;
+}
+.charge {
+  display: inline-block;
+  position: relative;
+  width: 18px;
+  height: 10px;
+  border: 1px solid var(--sub);
+  border-radius: 2px;
+  padding: 1px;
+  margin-right: 3px;
+}
+.charge:after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: 2px;
+  height: 4px;
+  width: 2px;
+  background: var(--sub);
+  border-radius: 0 1px 1px 0;
+}
+.charge i {
+  display: block;
+  height: 100%;
+  background: var(--icon);
 }
 .switch {
+  min-height: 0;
   background: light-dark(#acb0ac, #666);
   border-radius: 20px;
-  width: 42px;
-  height: 24px;
+  width: 38px;
+  height: 22px;
   justify-content: flex-start;
   padding: 2px;
 }
 .switch span {
-  height: 18px;
-  width: 18px;
+  height: 16px;
+  width: 16px;
   border-radius: 50%;
   background: white;
   box-shadow: 0 1px 3px #0003;
   transition: transform 0.15s;
 }
 .on span {
-  transform: translateX(18px);
+  transform: translateX(16px);
 }
 .blank {
   padding: 22px 0;
   color: var(--sub);
   text-align: center;
-  font-size: 13px;
+  font-size: 0.929rem;
 }
 .empty {
   padding: 56px 25px;
@@ -415,7 +463,7 @@ pre + pre {
 .toast {
   border-radius: 7px;
   padding: 12px 15px;
-  font-size: 13px;
+  font-size: 0.929rem;
   margin: 12px 0;
 }
 .hint {
@@ -436,7 +484,7 @@ em {
 em {
   padding: 3px 7px;
   border-radius: 5px;
-  font-size: 11px;
+  font-size: 0.786rem;
   font-weight: 500;
   font-style: normal;
 }
@@ -466,7 +514,7 @@ dialog p {
   margin: 12px 0;
 }
 dialog code {
-  font-size: 19px;
+  font-size: 1.357rem;
   overflow-wrap: anywhere;
 }
 footer {
@@ -474,7 +522,7 @@ footer {
   margin-top: 20px;
 }
 details {
-  padding: 13px 0;
+  padding: 10px 0;
 }
 summary {
   font-weight: 600;
@@ -501,23 +549,23 @@ meter {
 .eq {
   display: flex;
   justify-content: space-around;
-  padding: 17px 0;
+  padding: 10px 0;
 }
 .eq label {
   display: grid;
   justify-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 0.857rem;
 }
 .eq input[type="range"] {
   writing-mode: vertical-lr;
   direction: rtl;
   width: 24px;
-  height: 106px;
+  height: 90px;
 }
 .zone {
   padding-top: 14px;
-  font-size: 12px;
+  font-size: 0.857rem;
 }
 .between {
   justify-content: space-between;
@@ -574,34 +622,45 @@ meter {
   }
 }
 .compact .summary {
-  min-height: 49px;
-  padding: 6px 0;
+  min-height: 46px;
+  padding: 4px 0;
 }
 .compact .symbol {
-  width: 31px;
-  height: 31px;
+  width: 26px;
 }
 .compact .symbol svg {
   width: 21px;
   height: 21px;
 }
 .compact section {
-  margin-top: 12px;
+  margin-top: 9px;
 }
 .compact article {
-  padding-top: 14px;
+  padding-top: 10px;
+}
+.compact .row {
+  min-height: 38px;
+  padding: 4px 0;
+}
+.compact .modes {
+  padding-left: 37px;
+  padding-bottom: 7px;
 }
 @media (max-width: 800px) {
   .battery {
     order: 5;
     width: 100%;
-    padding-left: 55px;
+    padding-left: 45px;
   }
-  .modes {
+  .compact .battery {
+    padding-left: 37px;
+  }
+  .modes,
+  .compact .modes {
     padding-left: 0;
   }
   .segment button {
-    padding: 7px 9px;
+    padding: 4px 8px;
   }
   .group {
     padding: 0 12px;
@@ -618,9 +677,7 @@ meter {
   .options button {
     padding: 6px;
   }
-  .brand {
-    font-size: 15px;
-  }
+
   header {
     padding: 0 10px;
   }
@@ -632,5 +689,34 @@ meter {
   }
   .row input:not([type="range"]) {
     max-width: 165px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch span {
+    transition: none;
+  }
+  .spin {
+    animation: none;
+  }
+}
+@media (max-width: 680px) {
+  .title .right {
+    gap: 5px;
+  }
+  .title {
+    gap: 8px;
+  }
+  .summary {
+    column-gap: 4px;
+  }
+  .row {
+    flex-wrap: wrap;
+  }
+  .segment {
+    flex-wrap: wrap;
+  }
+  nav button {
+    padding: 0 10px;
   }
 }

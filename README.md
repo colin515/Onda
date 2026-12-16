@@ -1,14 +1,14 @@
-# Onda 2.0.0
+# Onda 2.1.0
 
-Bluetooth and audio controls for Linux Mint 22.x Cinnamon on amd64. Onda uses BlueZ, PipeWire, WirePlumber and a per-user service. Its Electron window uses desktop decorations and follows the system light or dark appearance. Version 2 removes 3D previews, mouse remapping, the radial overlay and the uinput rule. Bluetooth mice still appear in the device list. Onda installs a tray icon and no Cinnamon applets.
+Bluetooth and audio controls for Linux Mint 22.x Cinnamon on amd64. Onda uses BlueZ, PipeWire, WirePlumber and a per-user service. Its Electron window uses desktop decorations and reads the GTK 3 background, selection colour, text and font from the desktop. Theme changes apply while Onda is open. If GTK provides no named colours, Onda falls back to its own palette and the system light or dark appearance. Use Ctrl+1 and Ctrl+2 for Bluetooth and Audio, and Ctrl+F to search devices. Version 2 removes 3D previews, mouse remapping, the radial overlay and the uinput rule. Bluetooth mice still appear in the device list. Onda installs a tray icon and no Cinnamon applets.
 
 ## Install
 
-Download [onda_2.0.0_amd64.deb](https://github.com/colin515/Onda/releases/download/v2.0.0/onda_2.0.0_amd64.deb) and SHA256SUMS from the same release. A private repository requires access. Quit the old Onda from the tray before upgrading. In the download folder run
+Download [onda_2.1.0_amd64.deb](https://github.com/colin515/Onda/releases/download/v2.1.0/onda_2.1.0_amd64.deb) and SHA256SUMS from the same release. A private repository requires access. Quit the old Onda from the tray before upgrading. In the download folder run
 
 ```sh
 sha256sum -c SHA256SUMS
-sudo apt install ./onda_2.0.0_amd64.deb && systemctl --user daemon-reload && systemctl --user restart onda-daemon && onda
+sudo apt install ./onda_2.1.0_amd64.deb && systemctl --user daemon-reload && systemctl --user restart onda-daemon && onda
 ```
 
 Alternatively run `./packaging/install.sh` from a checkout. It prefers a local build and otherwise downloads and verifies the release using an authenticated GitHub CLI for a private repository. The menu launcher starts the service. Disable the Onda entry in Startup Applications to stop the tray launching at login. If you previously enabled Onda 1 mouse integration, remove input group membership only if no other software needs it. The installer leaves account memberships alone.

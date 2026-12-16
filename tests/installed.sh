@@ -4,6 +4,12 @@ set -euo pipefail
 export PYTHONPATH=/opt/onda/python
 export XDG_CONFIG_HOME="$XDG_RUNTIME_DIR/config"
 mkdir -p "$XDG_CONFIG_HOME"
+if [[ -e /opt/onda/resources/app/packaging/theme.py ]]; then
+  for appearance in Adwaita Adwaita:dark; do
+    GTK_THEME="$appearance" /usr/bin/python3 -IB /opt/onda/resources/app/packaging/theme.py --once |
+      /usr/bin/python3 -c 'import json,sys; p=json.load(sys.stdin); assert all(k in p for k in ("bg","accent","text","font")); print("PASS GTK",p)'
+  done
+fi
 pipewire >pw.log 2>&1 &
 wireplumber >wp.log 2>&1 &
 pipewire-pulse >pulse.log 2>&1 &

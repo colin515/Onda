@@ -1,5 +1,8 @@
 import { contextBridge, ipcRenderer } from "electron";
 const api = {
+  onPalette: (fn: (value: Record<string, unknown>) => void) => {
+    ipcRenderer.on("palette", (_, value) => fn(value));
+  },
   sign: (nonce: string): Promise<string> => ipcRenderer.invoke("sign", nonce),
   window: (op: string) => ipcRenderer.send("window", op),
   tray: (

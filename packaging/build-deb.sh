@@ -23,7 +23,7 @@ rm -f "$pkg/resources/default_app.asar"
 mkdir -p "$app/build" "$app/packaging"
 cp -r build/{electron,ui} "$app/build/"
 cp package.json "$app/"
-cp packaging/onda.png "$app/packaging/"
+cp packaging/onda.png packaging/theme.py "$app/packaging/"
 cp daemon/*.py "$pkg/daemon/"
 cp LICENSE "$doc/copyright"
 cp README.md packaging/install.sh "$doc/"
@@ -59,20 +59,20 @@ fs.writeFileSync(process.argv[2]+'/frontend-licenses',text)
 JS
 cat > "$root/DEBIAN/control" <<META
 Package: onda
-Version: 2.0.0
+Version: 2.1.0
 Architecture: amd64
 Section: sound
 Priority: optional
 Maintainer: Onda contributors <266505502+colin515@users.noreply.github.com>
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: python3.12, bluez, pipewire, pipewire-pulse, wireplumber, libspa-0.2-modules, libspa-0.2-bluetooth, pulseaudio-utils, playerctl, libnotify-bin, systemd, udev, libasound2t64, libatk-bridge2.0-0t64, libgtk-3-0t64, libnss3, libgbm1, libxss1, libxtst6, libnotify4, libgomp1, libdrm2, libxkbcommon0, libx11-xcb1
+Depends: python3.12, python3-gi, gir1.2-gtk-3.0, bluez, pipewire, pipewire-pulse, wireplumber, libspa-0.2-modules, libspa-0.2-bluetooth, pulseaudio-utils, playerctl, libnotify-bin, systemd, udev, libasound2t64, libatk-bridge2.0-0t64, libgtk-3-0t64, libnss3, libgbm1, libxss1, libxtst6, libnotify4, libgomp1, libdrm2, libxkbcommon0, libx11-xcb1
 Recommends: libayatana-appindicator3-1
 Description: Onda Bluetooth portal and desktop audio controls
  Bluetooth and headset settings, PipeWire audio processing, local voice
  detection for Linux Mint 22.
 META
 ( cd "$root" && find opt usr etc -type f -print0 | sort -z | xargs -0 md5sum >DEBIAN/md5sums )
-name=onda_2.0.0_amd64.deb
+name=onda_2.1.0_amd64.deb
 dpkg-deb --root-owner-group -Zxz -z4 --threads-max=3 --build "$root" "dist/$name"
 [[ $(dpkg-deb -f "dist/$name" Package) == onda ]]
 [[ $(dpkg-deb -f "dist/$name" Architecture) == amd64 ]]

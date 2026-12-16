@@ -359,7 +359,7 @@ class Service:
                         "battery",
                         d["name"] + " · low battery " + str(min(levels)) + "%",
                     )
-            elif levels:
+            elif d["cells"]:
                 self.low.discard(k)
         self.previous = current
 

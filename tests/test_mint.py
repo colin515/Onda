@@ -109,3 +109,94 @@ class Mint(unittest.IsolatedAsyncioTestCase):
         self.s.settings.update(guard=True, headset="target")
         with self.assertRaisesRegex(ValueError, "Audio Guard"):
             await self.s.update(dict(op="mode", id="target", value="Adaptive"))
+
+    async def test_battery_cycles_and_auto_preferences(self):
+        d = dict(
+            id="target",
+            address="10:00",
+            name="Earbuds",
+            connected=True,
+            mode="Off",
+            cells={"Left": [9, False]},
+        )
+        self.s.blue.devices = {"target": d}
+        self.s.settings.update(preferred={"target": "Adaptive"}, output=["target"])
+        self.s.mixer.items = [
+            dict(id="headset", key="bluez_output.10_00.1", kind="sink", active=False)
+        ]
+        with (
+            patch.object(self.s.rules, "fire") as fire,
+            patch.object(self.s, "notify") as notify,
+            patch.object(self.s.mixer, "set") as route,
+            patch.object(self.s.blue, "action") as mode,
+        ):
+            await self.s.events()
+            await self.s.events()
+            self.assertEqual(
+                [x.args[0] for x in fire.call_args_list], ["connected", "battery"]
+            )
+            mode.assert_awaited_once_with("target", "mode", "Adaptive")
+            route.assert_awaited_once_with("route", "headset", None)
+            d["cells"]["Left"] = [11, True]
+            await self.s.events()
+            d["cells"]["Left"] = [10, False]
+            await self.s.events()
+            self.assertEqual(
+                [x.args[0] for x in notify.call_args_list].count("battery"), 2
+            )
+            d["connected"] = False
+            await self.s.events()
+            self.assertEqual(fire.call_args.args[0], "disconnected")
+
+    async def test_triggers(self):
+        from automations import EVENTS
+
+        self.s.settings["automation"] = True
+        for event in EVENTS:
+            rule = dict(self.rule, event=event, id=event, device="")
+            self.s.settings["rules"] = [rule]
+            if event == "manual":
+                await self.s.update(dict(op="test", id=event))
+            else:
+                self.s.rules.fire(event)
+            await self.s.rules.jobs[event]
+            self.assertIn(
+                "exit 0 " + ("test" if event == "manual" else event),
+                self.s.rules.history[0],
+            )
+            self.s.rules.fire(event)
+            self.assertIn("skipped repeated event", self.s.rules.history[0])
+
+    async def test_mixer_targets_and_failure(self):
+        for kind in ("sink", "source", "sink-input"):
+            self.s.mixer.items = [dict(id="active", key="test", kind=kind)]
+            with (
+                patch("mixer.run", new_callable=AsyncMock) as run,
+                patch.object(self.s.mixer, "refresh"),
+            ):
+                for op, value, expected in [
+                    ("volume", 35, "35%"),
+                    ("mute", True, "1"),
+                    ("mute", False, "0"),
+                ]:
+                    await self.s.mixer.set(op, "active", value)
+                    run.assert_awaited_with(
+                        "pactl", "set-" + kind + "-" + op, "test", expected
+                    )
+                with self.assertRaises(ValueError):
+                    await self.s.mixer.set("volume", "active", 101)
+                with self.assertRaises(ValueError):
+                    await self.s.mixer.set("volume", "missing", 50)
+
+    async def test_import_is_atomic(self):
+        original = self.s.settings.copy()
+        for invalid in (
+            {"threshold": 200},
+            {"zone": [-40, -41]},
+            {"rules": [dict(self.rule, value="1 +")]},
+        ):
+            with self.assertRaises(ValueError):
+                await self.s.update(
+                    dict(op="import", value={"compact": True, **invalid})
+                )
+            self.assertEqual(original, self.s.settings)

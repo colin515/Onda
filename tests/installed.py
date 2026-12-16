@@ -88,6 +88,39 @@ async def main():
 
         import numpy as np
 
+        async def send(op, key="", value=None):
+            await ws.send(json.dumps(dict(op=op, id=key, value=value)))
+            while True:
+                reply = await receive()
+                if reply.get("done"):
+                    assert not reply.get("error"), reply
+                    return reply["state"]
+
+        state = initial
+        for _ in range(15):
+            if any(x["id"] == "sink:studio" for x in state["mixer"]):
+                break
+            await asyncio.sleep(0.2)
+            state = await send("retry", "bluetooth")
+        await send("volume", "sink:studio", 47)
+        assert "47%" in call("pactl", "get-sink-volume", "studio")
+        await send("volume", "sink:studio", 100)
+        for muted in (True, False):
+            await send("mute", "sink:studio", muted)
+            assert call("pactl", "get-sink-mute", "studio").endswith(
+                "yes" if muted else "no"
+            )
+        for target in ("voice", "studio"):
+            await send("route", "sink:" + target)
+            assert call("pactl", "get-default-sink") == target
+        call("pactl", "set-default-source", "voice.monitor")
+        await send("testMic", value=True)
+        await asyncio.sleep(0.35)
+        assert (await send("retry", "bluetooth"))["meter"] is not None
+        await send("testMic", value=False)
+        await asyncio.sleep(0.2)
+        assert (await send("retry", "bluetooth"))["meter"] is None
+        print("PASS volume, mute, output switching, microphone start and stop")
         reference = await tones()
         await set_value("zone", [-70, 0])
         await set_value("gains", [-3, -1, 1, 2, 3, 4, 5, 6, 7, 8])

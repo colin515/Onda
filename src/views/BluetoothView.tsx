@@ -14,7 +14,7 @@ import {
   ArrowUp,
   ArrowDown,
   Radar,
-  BatteryMedium,
+  Zap,
   AudioLines,
   Gamepad2,
   Watch,
@@ -210,12 +210,19 @@ function DeviceCard({ d, power }: { d: Device; power: boolean }) {
         </button>
         {d.connected && Object.keys(d.cells).length > 0 && (
           <div className="battery">
-            <BatteryMedium />
             {Object.entries(d.cells).map(([key, [level, charging]]) => (
-              <span key={key}>
+              <span key={key} className="cell">
+                <span className="charge" aria-hidden="true">
+                  <i
+                    style={{
+                      width: Math.min(100, Math.max(0, level)) + "%",
+                      background: level <= 15 ? "#d04c40" : undefined,
+                    }}
+                  />
+                </span>
                 {key === "Device" ? "" : key + " "}
                 <b>{level}%</b>
-                {charging ? " ⚡" : ""}
+                {charging && <Zap aria-label="Charging" fill="currentColor" />}
               </span>
             ))}
           </div>
@@ -239,7 +246,7 @@ function DeviceCard({ d, power }: { d: Device; power: boolean }) {
           </button>
         )}
         <button
-          className={d.connected ? "" : "primary"}
+          className="connection"
           disabled={!power || !!busy}
           onClick={() => command(op, d.id)}
         >
@@ -510,6 +517,7 @@ export function BluetoothView() {
                 type="search"
                 placeholder="Search by name or address"
                 aria-label="Search devices"
+                aria-keyshortcuts="Control+f"
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
@@ -565,9 +573,9 @@ export function BluetoothView() {
             ) : null,
           )}
           {active && (
-            <button className="link" onClick={() => go(1)}>
+            <button title={active.name} className="link" onClick={() => go(1)}>
               <AudioWaveform />
-              Audio output · {active.name}
+              <span>Audio output · {active.name}</span>
             </button>
           )}
         </>
