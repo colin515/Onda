@@ -1,14 +1,12 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import { RadialOverlay } from "./views/RadialOverlay";
-import { command, connect } from "./store/useOndaStore";
-import "@fontsource-variable/space-grotesk";
-import "./styles/apple.css";
-const radial = location.hash === "#wheel";
-if (!radial) {
-  window.onda?.chosen((value) => command("action", "", value));
-  connect();
-}
-createRoot(document.getElementById("root")!).render(
-  radial ? <RadialOverlay /> : <App />,
-);
+import { command, connect, useOndaStore, set } from "./store/useOndaStore";
+import "./styles/mint.css";
+window.onda.onAction((op, id) => {
+  if (op === "guard")
+    set("guard", !useOndaStore.getState().state?.settings.guard);
+  else if (op === "error") useOndaStore.setState({ error: id });
+  else command(op, id);
+});
+connect();
+createRoot(document.getElementById("root")!).render(<App />);

@@ -24,6 +24,7 @@ async def run(*args):
 class Bluez:
     def __init__(self):
         self.bus = None
+        self.owner = None
         self.adapters = {}
         self.devices = {}
         self.links = {}
@@ -49,6 +50,8 @@ class Bluez:
         )
         if reply.message_type == MessageType.ERROR:
             raise RuntimeError(str(reply.body[0] if reply.body else reply.error_name))
+        if member == "GetManagedObjects":
+            self.owner = reply.sender
         return reply.body[0] if reply.body else None
 
     async def scan(self, adapter, mode):
@@ -97,6 +100,14 @@ class Bluez:
         if path not in self.devices:
             raise ValueError("Device is no longer available")
         d = self.devices[path]
+        if op == "rename" and isinstance(value, str) and len(value) <= 80:
+            return await self.call(
+                path,
+                "org.freedesktop.DBus.Properties",
+                "Set",
+                "ssv",
+                ["org.bluez.Device1", "Alias", Variant("s", value.strip())],
+            )
         if op == "forget":
             return await self.call(
                 d["adapter"], "org.bluez.Adapter1", "RemoveDevice", "o", [path]

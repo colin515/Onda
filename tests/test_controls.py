@@ -13,7 +13,6 @@ from dbus_next import Variant
 from bluez_manager import Bluez
 from audio_guard import Audio
 from headset_protocols import Headset, APPLE, NOTHING, nt, decode_aap, decode_nt
-from mouse_daemon import Mouse, COMMANDS
 from onda_daemon import DEFAULTS
 
 
@@ -209,14 +208,3 @@ class Controls(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(
                         volumes, [15000, 13000] if manual else [60000, 40000]
                     )
-
-    async def test_actions(self):
-        mouse = Mouse(DEFAULTS, Mock())
-        with patch("mouse_daemon.run", new_callable=AsyncMock) as run:
-            for name, argv in COMMANDS.items():
-                await mouse.action(name)
-                run.assert_awaited_with(*argv)
-            with self.assertRaises(ValueError):
-                await mouse.action("unassigned")
-            await mouse.action("None")
-            self.assertEqual(run.await_count, len(COMMANDS))

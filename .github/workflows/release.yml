@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency: onda-v1.1.0
+concurrency: onda-v2.0.0
 jobs:
   verify-and-release:
     permissions:
@@ -34,15 +34,13 @@ jobs:
           python3 -m py_compile daemon/*.py
           npm test
           ./packaging/build-deb.sh
-          dpkg-deb -R dist/onda_1.1.0_amd64.deb "$RUNNER_TEMP/onda"
+          dpkg-deb -R dist/onda_2.0.0_amd64.deb "$RUNNER_TEMP/onda"
           (cd "$RUNNER_TEMP/onda" && md5sum --quiet -c DEBIAN/md5sums)
-      - name: Test the installed candidate with virtual audio and input
+      - name: Test the installed candidate with virtual audio
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ./dist/onda_1.1.0_amd64.deb xvfb xauth espeak-ng acl pipewire-bin
+          sudo apt-get install -y -qq ./dist/onda_2.0.0_amd64.deb xvfb xdotool xauth espeak-ng acl pipewire-bin
           sudo dpkg -V onda
-          sudo modprobe uinput || true
-          if test -c /dev/uinput; then sudo setfacl -m "u:$USER:rw" /dev/uinput; fi
           export XDG_RUNTIME_DIR=$(mktemp -d)
           xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash tests/installed.sh
       - name: Publish installer and checksum
@@ -51,13 +49,13 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           (cd dist && sha256sum -c SHA256SUMS)
-          gh release create v1.1.0 dist/onda_1.1.0_amd64.deb dist/SHA256SUMS \
-            --target "$GITHUB_SHA" --title "Onda v1.1.0 — Linux Mint Release" \
-            --notes "Open directly in the full-width Bluetooth portal. Scan, pair and manage devices side by side, see active headset batteries and jump to device controls. A compact top bar and a new dark interface extend across the studio, gestures and audio controls."
+          gh release create v2.0.0 dist/onda_2.0.0_amd64.deb dist/SHA256SUMS \
+            --target "$GITHUB_SHA" --title "Onda v2.0.0 — Linux Mint Release" \
+            --notes "Bluetooth and audio for Cinnamon with Onda pairing dialogs, device favourites, mixer, user automations and experimental Audio Guard. Quit Onda and restart the user service after upgrading. See README for hardware limits."
       - name: Download published assets and compare with the tested candidate
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v1.1.0 --dir "$RUNNER_TEMP/published" -p "*.deb" -p SHA256SUMS
+          gh release download v2.0.0 --dir "$RUNNER_TEMP/published" -p "*.deb" -p SHA256SUMS
           (cd "$RUNNER_TEMP/published" && sha256sum -c SHA256SUMS)
-          cmp dist/onda_1.1.0_amd64.deb "$RUNNER_TEMP/published/onda_1.1.0_amd64.deb"
+          cmp dist/onda_2.0.0_amd64.deb "$RUNNER_TEMP/published/onda_2.0.0_amd64.deb"

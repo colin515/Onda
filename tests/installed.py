@@ -140,64 +140,11 @@ async def main():
         assert "100%" in call("pactl", "get-sink-volume", "studio")
         print(call("pactl", "get-sink-volume", "studio"))
         await set_value("guard", False)
-        if Path("/dev/uinput").exists():
-            await pointer(set_value, receive)
-        else:
-            print("SKIP kernel uinput unavailable")
         await set_value("eq", True)
         await set_value("guard", True)
         await asyncio.sleep(1)
         assert "onda.voice" in call("pactl", "list", "short", "sources")
         assert call("pactl", "get-default-sink") == "onda.eq"
-
-
-async def pointer(set_value, receive):
-    import evdev
-    from evdev import ecodes as e
-
-    with evdev.UInput(
-        {
-            e.EV_KEY: [e.BTN_LEFT, e.BTN_RIGHT, e.BTN_MIDDLE, e.BTN_SIDE, e.BTN_EXTRA],
-            e.EV_REL: [e.REL_X, e.REL_Y, e.REL_WHEEL],
-        },
-        name="Test Onda pointer",
-    ) as device:
-        await asyncio.sleep(1)
-        node = next(
-            p.parent.name
-            for p in Path("/sys/class/input").glob("event*/device")
-            if (p / "name").read_text().strip() == "Test Onda pointer"
-        )
-        call("sudo", "setfacl", "-m", f"u:{os.getuid()}:rw", "/dev/input/" + node)
-        await asyncio.sleep(2)
-        state = await set_value("enabled", False)
-        key = next(
-            k for k, v in state["mice"].items() if v["name"] == "Test Onda pointer"
-        )
-        await set_value("mouse", key)
-        await set_value("enabled", True)
-        await asyncio.sleep(1)
-        for val, expected in [(1, "show"), (0, "release")]:
-            device.write(e.EV_KEY, e.BTN_MIDDLE, val)
-            device.syn()
-            async with asyncio.timeout(5):
-                while True:
-                    msg = await receive()
-                    if msg.get("wheel") == expected:
-                        break
-                    if msg.get("state", {}).get("mouse", {}).get("error"):
-                        raise AssertionError(msg["state"]["mouse"])
-            print("PASS virtual mouse", expected)
-        await set_value("bindings", {**state["settings"]["bindings"], "Back": "Mute"})
-        before = call("pactl", "get-sink-mute", "studio")
-        for value in [1, 0]:
-            device.write(e.EV_KEY, e.BTN_SIDE, value)
-            device.syn()
-        await asyncio.sleep(0.6)
-        assert before != call("pactl", "get-sink-mute", "studio")
-        call("pactl", "set-sink-mute", "studio", "0")
-        print("PASS side button changed output mute")
-        await set_value("enabled", False)
 
 
 if __name__ == "__main__":

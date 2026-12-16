@@ -31,25 +31,66 @@ export type Settings = {
   gains: number[];
   watch: string[];
   headset: string;
-  mouse: string;
-  enabled: boolean;
-  bindings: Record<string, string>;
-  wheel: string[];
+  favourites: string[];
+  output: string[];
+  preferred: Record<string, string>;
+  quick: Record<string, string>;
+  threshold: number;
+  alerts: string[];
+  hold: number;
+  frames: number;
+  learning: boolean;
+  adjustment: number;
+  response: string;
+  automation: boolean;
+  rules: Rule[];
+  welcome: boolean;
+  compact: boolean;
 };
-type Data = {
+export type Rule = {
+  id: string;
+  name: string;
+  device: string;
+  enabled: boolean;
+  event: string;
+  action: string;
+  value: string;
+};
+export type Channel = {
+  kind: string;
+  id: string;
+  key: string;
+  name: string;
+  volume: number;
+  mute: boolean;
+  active: boolean;
+};
+export type Data = {
   settings: Settings;
   devices: Device[];
   adapters: { id: string; name: string; power: boolean; scanning: boolean }[];
   audio: {
     db: number;
     paused: boolean;
+    media?: boolean;
     warning?: string;
     talking: boolean;
     error?: string;
   };
-  mouse: { active: boolean; error?: string };
-  mice: Record<string, { name: string; buttons: string[] }>;
-  actions: string[];
+  pairing?: {
+    name: string;
+    address: string;
+    code: string;
+    kind: string;
+    token: string;
+  };
+  agent: string;
+  operations: Record<string, string>;
+  history: string[];
+  running: string[];
+  mixer: Channel[];
+  audioError: string;
+  meter: number | null;
   bluetoothError: string;
   notice: string;
 };
@@ -71,7 +112,7 @@ export const go = (tab: number) => useOndaStore.setState({ tab, error: "" });
 let ws: WebSocket,
   delay = 500;
 export function command(op: string, id = "", value?: unknown) {
-  if (ws.readyState !== 1 || !useOndaStore.getState().state) return;
+  if (!ws || ws.readyState !== 1 || !useOndaStore.getState().state) return;
   ws.send(JSON.stringify({ op, id, value }));
   useOndaStore.setState((s) => ({ busy: s.busy + 1, error: "" }));
 }
@@ -87,8 +128,10 @@ export function connect() {
         client.send(await window.onda.sign(msg.challenge));
         return;
       }
-      if (msg.wheel) {
-        window.onda.wheel(msg.wheel, msg.actions);
+      if (msg.state && !msg.state.mixer) {
+        useOndaStore.setState({
+          error: "Restart the Onda service to complete the update.",
+        });
         return;
       }
       delay = 500;
@@ -102,7 +145,6 @@ export function connect() {
     }
   };
   client.onclose = () => {
-    window.onda?.wheel("cancel");
     useOndaStore.setState({ state: undefined, busy: 0 });
     setTimeout(connect, delay);
     delay = Math.min(6000, delay * 2);

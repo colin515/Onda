@@ -30,7 +30,6 @@ cp README.md packaging/install.sh "$doc/"
 install -Dm644 packaging/onda.desktop "$root/usr/share/applications/onda.desktop"
 install -Dm644 packaging/onda-autostart.desktop "$root/etc/xdg/autostart/onda.desktop"
 install -Dm644 packaging/onda-daemon.service "$root/usr/lib/systemd/user/onda-daemon.service"
-install -Dm644 packaging/99-onda-uinput.rules "$root/usr/lib/udev/rules.d/99-onda-uinput.rules"
 install -Dm644 packaging/onda.png "$root/usr/share/icons/hicolor/256x256/apps/onda.png"
 echo /etc/xdg/autostart/onda.desktop > "$root/DEBIAN/conffiles"
 cat > "$root/usr/bin/onda" <<'LAUNCH'
@@ -40,9 +39,9 @@ systemctl --user start onda-daemon.service
 exec /opt/onda/onda "$@"
 LAUNCH
 chmod 755 "$root/usr/bin/onda"
-# Use Mint's evdev extension, ship wheels for the matching CPython ABI.
+# Ship wheels for the matching CPython ABI.
 python3 -m pip install --disable-pip-version-check --no-compile --target "$pkg/python" --only-binary=:all: --no-deps \
-  $(grep -vE '^(evdev|silero-vad)' daemon/requirements.txt) flatbuffers==25.2.10 protobuf==5.29.5 packaging==25.0
+  $(grep -vE '^(silero-vad)' daemon/requirements.txt) flatbuffers==25.2.10 protobuf==5.29.5 packaging==25.0
 python3 -m pip install --disable-pip-version-check --no-compile --target "$root/model" --only-binary=:all: --no-deps "$(grep '^silero-vad' daemon/requirements.txt)"
 cp "$root"/model/silero_vad/data/silero_vad_16k_op15.onnx "$pkg/daemon/"
 cp "$root"/model/silero_vad-*.dist-info/licenses/LICENSE "$doc/Silero-LICENSE"
@@ -60,20 +59,20 @@ fs.writeFileSync(process.argv[2]+'/frontend-licenses',text)
 JS
 cat > "$root/DEBIAN/control" <<META
 Package: onda
-Version: 1.1.0
+Version: 2.0.0
 Architecture: amd64
 Section: sound
 Priority: optional
 Maintainer: Onda contributors <266505502+colin515@users.noreply.github.com>
 Installed-Size: $(du -sk "$root" | cut -f1)
-Depends: python3.12, python3-evdev, bluez, pipewire, pipewire-pulse, wireplumber, libspa-0.2-modules, libspa-0.2-bluetooth, pulseaudio-utils, playerctl, xdotool, systemd, udev, libasound2t64, libatk-bridge2.0-0t64, libgtk-3-0t64, libnss3, libgbm1, libxss1, libxtst6, libnotify4, libgomp1, libdrm2, libxkbcommon0, libx11-xcb1
+Depends: python3.12, bluez, pipewire, pipewire-pulse, wireplumber, libspa-0.2-modules, libspa-0.2-bluetooth, pulseaudio-utils, playerctl, libnotify-bin, systemd, udev, libasound2t64, libatk-bridge2.0-0t64, libgtk-3-0t64, libnss3, libgbm1, libxss1, libxtst6, libnotify4, libgomp1, libdrm2, libxkbcommon0, libx11-xcb1
 Recommends: libayatana-appindicator3-1
 Description: Onda Bluetooth portal and desktop audio controls
  Bluetooth and headset settings, PipeWire audio processing, local voice
- detection and programmable mouse gestures for Linux Mint 22.
+ detection for Linux Mint 22.
 META
 ( cd "$root" && find opt usr etc -type f -print0 | sort -z | xargs -0 md5sum >DEBIAN/md5sums )
-name=onda_1.1.0_amd64.deb
+name=onda_2.0.0_amd64.deb
 dpkg-deb --root-owner-group -Zxz -z4 --threads-max=3 --build "$root" "dist/$name"
 [[ $(dpkg-deb -f "dist/$name" Package) == onda ]]
 [[ $(dpkg-deb -f "dist/$name" Architecture) == amd64 ]]

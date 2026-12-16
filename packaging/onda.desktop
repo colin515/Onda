@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Onda
-Comment=Manage Bluetooth, headphones, audio and mouse gestures
+Comment=Manage Bluetooth, headphones and audio
 Exec=/usr/bin/onda
 Icon=onda
 Terminal=false

@@ -10,13 +10,11 @@ from pathlib import Path
 from unittest.mock import patch, Mock, AsyncMock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "daemon"))
-import evdev
 from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 from headset_protocols import nt, decode_aap, decode_nt, kind, profile_choices
 from audio_guard import Gate, Voice, graph
-from mouse_daemon import Mouse
 from onda_daemon import DEFAULTS, Service, validate
 
 
@@ -100,7 +98,6 @@ class Core(unittest.TestCase):
             ("gains", [20] * 10),
             ("guard", 1),
             ("wheel", ["bash"] * 8),
-            ("bindings", {**DEFAULTS["bindings"], "Left": "None"}),
             ("unknown", False),
         ]:
             with self.assertRaises(ValueError):
@@ -147,29 +144,6 @@ class Local(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(Service().settings["zone"], [-48, -15])
                 await ws.send(json.dumps(dict(op="action", value="bash")))
                 self.assertIn("error", json.loads(await ws.recv()))
-
-    async def test_gesture(self):
-        events = []
-        mouse = Mouse(DEFAULTS, events.append)
-        ui = Mock()
-
-        def tap(value):
-            mouse.event(
-                evdev.InputEvent(
-                    0, 0, evdev.ecodes.EV_KEY, evdev.ecodes.BTN_MIDDLE, value
-                ),
-                ui,
-            )
-
-        tap(1)
-        tap(0)
-        self.assertEqual(ui.write.call_count, 1)
-        self.assertFalse(events)
-        tap(1)
-        await asyncio.sleep(0.4)
-        tap(0)
-        self.assertEqual([e["wheel"] for e in events], ["show", "release"])
-        self.assertEqual(ui.write.call_count, 1)
 
     async def test_classic_discovery(self):
         b = self.app.blue

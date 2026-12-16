@@ -119,10 +119,10 @@ class Gate:
         self.count = 0
         self.until = 0
 
-    def feed(self, db, score, zone, now):
+    def feed(self, db, score, zone, now, frames=4, hold=2.2):
         self.count = self.count + 1 if zone[0] <= db <= zone[1] and score > 0.65 else 0
-        if self.count >= 4:
-            self.until = now + 2.2
+        if self.count >= frames:
+            self.until = now + hold
         return now < self.until
 
 
@@ -147,6 +147,69 @@ class Audio:
             self.duck
         ) = None
         self.lock = asyncio.Lock()
+        self.players = {}
+        self.started = 0
+        self.check_at = 0
+        self.learn = None
+
+    async def pause_media(self):
+        with contextlib.suppress(OSError, RuntimeError, TimeoutError):
+            for player in (await run("playerctl", "-l")).splitlines():
+                with contextlib.suppress(OSError, RuntimeError, TimeoutError):
+                    if await run("playerctl", "-p", player, "status") != "Playing":
+                        continue
+                    track = await run(
+                        "playerctl",
+                        "-p",
+                        player,
+                        "metadata",
+                        "--format",
+                        "{{mpris:trackid}}|{{xesam:title}}",
+                    )
+                    if not track.strip("|"):
+                        continue
+                    await run("playerctl", "-p", player, "pause")
+                    self.players[player] = track
+        self.started = time.monotonic()
+        self.check_at = self.started
+        self.status["media"] = bool(self.players)
+
+    async def review(self, settings, restore=False):
+        overridden = False
+        for player, track in list(self.players.items()):
+            try:
+                status = await run("playerctl", "-p", player, "status")
+                if status == "Playing":
+                    overridden = True
+                    self.players.pop(player, None)
+                elif (
+                    status != "Paused"
+                    or await run(
+                        "playerctl",
+                        "-p",
+                        player,
+                        "metadata",
+                        "--format",
+                        "{{mpris:trackid}}|{{xesam:title}}",
+                    )
+                    != track
+                ):
+                    self.players.pop(player, None)
+                elif restore:
+                    await run("playerctl", "-p", player, "play")
+            except (OSError, RuntimeError, TimeoutError):
+                self.players.pop(player, None)
+        if (
+            overridden
+            and settings.get("learning")
+            and time.monotonic() - self.started < 4
+            and self.learn
+        ):
+            self.learn()
+        self.status["media"] = bool(self.players) and not restore
+        if restore:
+            self.players.clear()
+        return overridden
 
     async def apply(self, settings):
         async with self.lock:
@@ -236,26 +299,35 @@ class Audio:
     async def conversation(self, active, settings):
         if active:
             self.status["talking"] = True
-            sink = await run("pactl", "get-default-sink")
-            sinks = json.loads(await run("pactl", "-f", "json", "list", "sinks"))
-            vol = next(s["volume"] for s in sinks if s["name"] == sink)
-            levels = [str(v["value"]) for v in vol.values()]
-            quiet = [str(round(int(v) * 0.28)) for v in levels]
-            self.duck = (sink, levels, quiet)
-            await run("pactl", "set-sink-volume", sink, *quiet)
+            if settings.get("response") == "pause":
+                await self.pause_media()
+            if not self.players:
+                sink = await run("pactl", "get-default-sink")
+                sinks = json.loads(await run("pactl", "-f", "json", "list", "sinks"))
+                vol = next(s["volume"] for s in sinks if s["name"] == sink)
+                levels = [str(v["value"]) for v in vol.values()]
+                quiet = [str(round(int(v) * 0.28)) for v in levels]
+                self.duck = (sink, levels, quiet)
+                await run("pactl", "set-sink-volume", sink, *quiet)
             link = self.blue.links.get(settings["headset"])
-            if link and link.state["mode"] in ("ANC", "Adaptive", "Medium", "Low"):
+            if link and link.state["mode"] in (
+                "ANC",
+                "Adaptive",
+                "Medium",
+                "Low",
+                "Off",
+            ):
                 self.restore = (link, link.state["mode"])
                 try:
                     await link.change("mode", "Transparency")
                     self.status["paused"] = True
-                except (ValueError, OSError) as exc:
-                    self.status["warning"] = (
-                        f"Volume only. Headset command failed ({exc})."
-                    )
+                except (ValueError, OSError, TimeoutError) as exc:
+                    self.status["warning"] = f"Headset command failed ({exc})."
                 else:
                     self.status.pop("warning", None)
         else:
+            if self.players:
+                await self.review(settings, True)
             if self.duck:
                 sink, levels, quiet = self.duck
                 with contextlib.suppress(Exception):
@@ -279,12 +351,24 @@ class Audio:
 
     async def listen(self, vad, settings):
         gate = Gate()
+        ignore_until = 0
         try:
             while True:
                 raw = await asyncio.wait_for(self.capture.stdout.readexactly(1024), 5)
                 db, score = vad.measure(raw)
                 self.status["db"] = db
-                active = gate.feed(db, score, settings["zone"], time.monotonic())
+                now = time.monotonic()
+                frames = settings.get("frames", 6) + (
+                    settings.get("adjustment", 0) if settings.get("learning") else 0
+                )
+                active = gate.feed(
+                    db, score, settings["zone"], now, frames, settings.get("hold", 3)
+                )
+                if self.players and now >= self.check_at:
+                    self.check_at = now + 0.6
+                    if await self.review(settings):
+                        ignore_until = now + 5
+                active = active and now >= ignore_until
                 if active != self.status["talking"]:
                     await self.conversation(active, settings)
         except Exception as exc:

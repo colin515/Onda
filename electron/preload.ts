@@ -2,11 +2,15 @@ import { contextBridge, ipcRenderer } from "electron";
 const api = {
   sign: (nonce: string): Promise<string> => ipcRenderer.invoke("sign", nonce),
   window: (op: string) => ipcRenderer.send("window", op),
-  wheel: (op: string, items?: string[]) => ipcRenderer.send("wheel", op, items),
-  chosen: (fn: (item: string) => void) =>
-    ipcRenderer.on("chosen", (_, item) => fn(item)),
-  draw: (fn: (items: string[], index: number) => void) =>
-    ipcRenderer.on("draw", (_, items, i) => fn(items, i)),
+  tray: (
+    items: { name: string; id: string; active: boolean }[],
+    battery: string,
+    guard: boolean,
+  ) => ipcRenderer.send("tray", items, battery, guard),
+  onAction: (fn: (op: string, id: string) => void) =>
+    ipcRenderer.on("action", (_, op, id) => fn(op, id)),
+  check: (): Promise<string> => ipcRenderer.invoke("check"),
+  copy: (text: string) => ipcRenderer.send("copy", text),
 };
 contextBridge.exposeInMainWorld("onda", api);
 declare global {

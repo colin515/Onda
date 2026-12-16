@@ -1,6 +1,6 @@
 {
   "name": "onda",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "private": true,
   "license": "MIT",
   "main": "build/electron/main.js",
@@ -11,20 +11,15 @@
     "deb": "./packaging/build-deb.sh"
   },
   "dependencies": {
-    "@fontsource-variable/space-grotesk": "^5.3.1",
-    "@react-three/fiber": "^9.4.0",
-    "framer-motion": "^12.23.0",
     "lucide-react": "^0.562.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "three": "^0.181.0",
     "zustand": "^5.0.9"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
-    "@types/three": "^0.181.0",
     "electron": "^45.0.0",
     "esbuild": "^0.27.0",
     "prettier": "^3.7.0",
