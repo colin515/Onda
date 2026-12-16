@@ -140,6 +140,8 @@ class Audio:
     def __init__(self, blue, folder):
         self.blue = blue
         self.file = folder / "audio.conf"
+        self.voice_file = folder / "voice.conf"
+        self.voice_pipe = None
         self.status = {"db": -90, "talking": False, "paused": False}
         self.worker = self.pipe = self.capture = self.original = self.restore = (
             self.duck
@@ -150,16 +152,21 @@ class Audio:
         async with self.lock:
             await self.stop()
             self.status.pop("error", None)
+            self.status.pop("warning", None)
             if not (settings["bass"] or settings["eq"] or settings["guard"]):
                 return
             try:
                 self.original = await run("pactl", "get-default-sink")
-                self.file.write_text(graph(settings, self.original))
-                self.pipe = await asyncio.create_subprocess_exec(
-                    "pipewire", "-c", str(self.file)
-                )
+                # Independent PipeWire clients keep the echo reference on the
+                # active sink and avoid loading both factories into one graph.
                 if settings["eq"] or settings["bass"]:
-                    await self.wait_node("sinks", "onda.eq")
+                    self.file.write_text(
+                        graph({**settings, "guard": False}, self.original)
+                    )
+                    self.pipe = await asyncio.create_subprocess_exec(
+                        "pipewire", "-c", str(self.file)
+                    )
+                    await self.wait_node("sinks", "onda.eq", self.pipe)
                     sinks = json.loads(
                         await run("pactl", "-f", "json", "list", "sinks")
                     )
@@ -185,7 +192,13 @@ class Audio:
                                     "onda.eq",
                                 )
                 if settings["guard"]:
-                    await self.wait_node("sources", "onda.voice")
+                    self.voice_file.write_text(
+                        graph({**settings, "eq": False, "bass": False}, self.original)
+                    )
+                    self.voice_pipe = await asyncio.create_subprocess_exec(
+                        "pipewire", "-c", str(self.voice_file)
+                    )
+                    await self.wait_node("sources", "onda.voice", self.voice_pipe)
                     vad = await asyncio.to_thread(Voice)
                     self.capture = await asyncio.create_subprocess_exec(
                         "parec",
@@ -204,10 +217,10 @@ class Audio:
                 await self.stop()
                 raise
 
-    async def wait_node(self, kind, node):
+    async def wait_node(self, kind, node, process):
         for _ in range(30):
             await asyncio.sleep(0.1)
-            if self.pipe.returncode is not None:
+            if process.returncode is not None:
                 break
             if any(
                 line.split()[1:2] == [node]
@@ -233,8 +246,15 @@ class Audio:
             link = self.blue.links.get(settings["headset"])
             if link and link.state["mode"] in ("ANC", "Adaptive", "Medium", "Low"):
                 self.restore = (link, link.state["mode"])
-                await link.change("mode", "Transparency")
-                self.status["paused"] = True
+                try:
+                    await link.change("mode", "Transparency")
+                    self.status["paused"] = True
+                except (ValueError, OSError) as exc:
+                    self.status["warning"] = (
+                        f"Volume only. Headset command failed ({exc})."
+                    )
+                else:
+                    self.status.pop("warning", None)
         else:
             if self.duck:
                 sink, levels, quiet = self.duck
@@ -243,7 +263,7 @@ class Audio:
                         await run("pactl", "-f", "json", "list", "sinks")
                     )
                     vol = next(s["volume"] for s in sinks if s["name"] == sink)
-                    if all(
+                    if len(quiet) == len(vol) and all(
                         abs(int(q) - v["value"]) <= 2
                         for q, v in zip(quiet, vol.values())
                     ):
@@ -281,6 +301,9 @@ class Audio:
                 await self.worker
             self.worker = None
         await terminate(self.capture)
+        if self.voice_pipe:
+            await terminate(self.voice_pipe)
+            self.voice_pipe = None
         if self.pipe:
             with contextlib.suppress(Exception):
                 if await run("pactl", "get-default-sink") == "onda.eq":

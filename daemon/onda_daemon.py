@@ -80,6 +80,7 @@ class Service:
         self.secret = secrets.token_hex(32)
         self.key = runtime / "session"
         self.clients = set()
+        self.wake = asyncio.Event()
         self.blue = Bluez()
         self.audio = Audio(self.blue, runtime)
         self.mouse = Mouse(self.settings, self.emit)
@@ -111,13 +112,16 @@ class Service:
                 raise ValueError("Unassigned action")
             return await self.mouse.action(value)
         if op == "retry":
-            self.mouse.current = None
-            if self.mouse.task:
-                self.mouse.task.cancel()
-            await self.audio.apply(self.settings)
+            if path == "mouse":
+                self.mouse.refresh(False)
+                self.mouse.refresh(bool(self.clients))
+            else:
+                await self.audio.apply(self.settings)
             return
         if op != "set":
-            if op in ("disconnect", "forget") and path in self.settings["watch"]:
+            if (
+                op in ("disconnect", "forget") or (op == "trust" and value is False)
+            ) and path in self.settings["watch"]:
                 await self.update(
                     dict(
                         op="set",
@@ -125,9 +129,15 @@ class Service:
                         value=[p for p in self.settings["watch"] if p != path],
                     )
                 )
-            return await self.blue.action(path, op, value)
+            await self.blue.action(path, op, value)
+            if op == "forget" and self.settings["headset"] == path:
+                await self.update(dict(op="set", id="headset", value=""))
+            self.wake.set()
+            return
         validate(path, value)
         async with self.lock:
+            if self.settings[path] == value:
+                return
             new = {**self.settings, path: value}
             if path in AUDIO and path != "zone" and (path != "gains" or new["eq"]):
                 try:
@@ -154,6 +164,7 @@ class Service:
             if not isinstance(answer, str) or not hmac.compare_digest(expected, answer):
                 return
             self.clients.add(ws)
+            self.wake.set()
             await ws.send(json.dumps({"state": self.state()}))
             async for raw in ws:
                 try:
@@ -188,7 +199,9 @@ class Service:
                 self.blue.close()
                 self.blue.bus = None
                 self.blue.discovery = None
-            await asyncio.sleep(2 if self.clients else 8)
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(self.wake.wait(), 2 if self.clients else 8)
+            self.wake.clear()
 
     async def main(self):
         done = asyncio.Event()

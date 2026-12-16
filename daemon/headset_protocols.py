@@ -51,7 +51,11 @@ def frames(buf):
 def decode_nt(data, state):
     for cmd, p in frames(data):
         if cmd in (0x4007, 0xE001) and p:
-            for i in range(1, min(len(p) - 1, p[0] * 2 + 1), 2):
+            if len(p) < 1 + p[0] * 2:
+                continue
+            if cmd == 0x4007:
+                state["cells"].clear()
+            for i in range(1, 1 + p[0] * 2, 2):
                 part = {2: "Left", 3: "Right", 4: "Case"}.get(p[i])
                 level = p[i + 1] & 127
                 if part and level <= 100:
@@ -119,7 +123,11 @@ class Headset:
             await self.send(nt(0xF040, bytes([1 if value else 2])))
             await asyncio.sleep(0.4)
             await self.send(nt(0xC041))
-            return
+            for _ in range(15):
+                if self.state.get("latency") == value:
+                    return
+                await asyncio.sleep(0.1)
+            raise ValueError("Earbuds did not confirm low latency")
         if key != "mode" or value not in self.modes.values():
             raise ValueError("Unsupported listening mode")
         code = next(i for i, m in self.modes.items() if m == value)
@@ -184,6 +192,7 @@ class Headset:
                             buf.extend(data)
                             decode_nt(buf, self.state)
             except (AttributeError, OSError, ValueError) as exc:
+                self.state.pop("latency", None)
                 self.state.update(
                     problem=str(exc) or "Control timeout", cells={}, mode=None
                 )

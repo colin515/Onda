@@ -77,14 +77,19 @@ async def main():
                 break
         await player.wait()
         print("peak", peak, "speech detected", heard)
+        assert heard and not state["talking"]
+        assert "100%" in call("pactl", "get-sink-volume", "studio")
         print(call("pactl", "get-sink-volume", "studio"))
         await set_value("guard", False)
-        await set_value("eq", True)
-        await set_value("guard", True)
         if Path("/dev/uinput").exists():
             await pointer(set_value, receive)
         else:
             print("SKIP kernel uinput unavailable")
+        await set_value("eq", True)
+        await set_value("guard", True)
+        await asyncio.sleep(1)
+        assert "onda.voice" in call("pactl", "list", "short", "sources")
+        assert call("pactl", "get-default-sink") == "onda.eq"
 
 
 async def pointer(set_value, receive):

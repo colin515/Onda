@@ -37,4 +37,8 @@ jobs:
           sudo modprobe uinput || true
           if test -c /dev/uinput; then sudo setfacl -m "u:$USER:rw" /dev/uinput; fi
           export XDG_RUNTIME_DIR=$(mktemp -d)
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            cp /opt/onda/daemon/*.onnx daemon/
+            export ONDA_SERVICE="$PWD/daemon/onda_daemon.py"
+          fi
           xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash tests/installed.sh

@@ -15,7 +15,7 @@ sleep 1
 pactl set-default-sink studio
 pactl set-default-source voice.monitor
 pactl list short sinks
-/usr/bin/python3.12 /opt/onda/daemon/onda_daemon.py >daemon.log 2>&1 &
+/usr/bin/python3.12 "${ONDA_SERVICE:-/opt/onda/daemon/onda_daemon.py}" >daemon.log 2>&1 &
 daemon=$!
 sleep 1
 /opt/onda/onda --enable-logging >ui.log 2>&1 &

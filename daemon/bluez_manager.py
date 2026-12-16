@@ -94,6 +94,8 @@ class Bluez:
                     Variant("b", value),
                 ],
             )
+        if path not in self.devices:
+            raise ValueError("Device is no longer available")
         d = self.devices[path]
         if op == "forget":
             return await self.call(
@@ -106,6 +108,8 @@ class Bluez:
                 "pactl", "send-message", d["handler"], "switch-codec", json.dumps(value)
             )
         if op in ("mode", "latency"):
+            if path not in self.links:
+                raise ValueError("Connect the headset first")
             return await self.links[path].change(op, value)
         if op == "pair":
             if self.discovery:
@@ -178,7 +182,7 @@ class Bluez:
                         if not link.state["cells"] and battery:
                             d["cells"] = {"Device": [battery.value, False]}
                     for card in self.cards:
-                        if addr.replace(":", "_") not in card["name"].upper():
+                        if addr.upper().replace(":", "_") not in card["name"].upper():
                             continue
                         d.update(
                             card=card["name"],
@@ -214,6 +218,8 @@ class Bluez:
                             asyncio.TimeoutError,
                         ):
                             pass
+        if self.discovery and not adapters.get(self.discovery, {}).get("power"):
+            self.discovery = None
         for path in list(self.links):
             if not devices.get(path, {}).get("connected"):
                 self.links.pop(path).close()
