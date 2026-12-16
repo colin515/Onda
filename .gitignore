@@ -1,0 +1,7 @@
+/node_modules/
+/build/
+/dist/
+.venv/
+*.pyc
+__pycache__/
+.ruff_cache/

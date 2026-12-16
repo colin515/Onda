@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Onda
+Comment=Start Onda in the notification area
+Exec=/usr/bin/onda --tray
+Icon=onda
+Terminal=false
+X-GNOME-Autostart-enabled=true

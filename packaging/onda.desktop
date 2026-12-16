@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Onda
+Comment=Manage headphones, Bluetooth, audio and mouse gestures
+Exec=/usr/bin/onda
+Icon=onda
+Terminal=false
+Categories=AudioVideo;Audio;
+StartupWMClass=onda

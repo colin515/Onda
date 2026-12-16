@@ -1,0 +1,63 @@
+name: Linux Mint release
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: onda-v1.0.0
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Install test dependencies
+        run: |
+          python3 -m pip install -r <(grep -v '^silero-vad' daemon/requirements.txt)
+          python3 -m pip install --no-deps silero-vad==6.3
+      - name: Check, build and verify package
+        run: |
+          npx tsc --noEmit
+          python3 -m py_compile daemon/*.py
+          npm test
+          ./packaging/build-deb.sh
+          dpkg-deb -R dist/onda_1.0.0_amd64.deb "$RUNNER_TEMP/onda"
+          (cd "$RUNNER_TEMP/onda" && md5sum --quiet -c DEBIAN/md5sums)
+          sudo apt-get update
+          sudo apt-get install --simulate ./dist/onda_1.0.0_amd64.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mint
+          path: dist/
+          retention-days: 5
+  release:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mint
+          path: dist
+      - name: Publish installer and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS)
+          gh release create v1.0.0 dist/onda_1.0.0_amd64.deb dist/SHA256SUMS \
+            --target "$GITHUB_SHA" --title "Onda v1.0.0 — Linux Mint Release" \
+            --notes "Initial release with native .deb installer and install.sh"

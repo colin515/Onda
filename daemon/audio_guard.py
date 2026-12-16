@@ -1,0 +1,289 @@
+"""Per-session PipeWire graph, local speech detection and reversible attenuation."""
+
+import asyncio
+import contextlib
+import json
+import time
+from pathlib import Path
+
+from bluez_manager import run
+
+BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+
+
+def graph(settings, sink):
+    modules = [
+        {"name": "libpipewire-module-" + n}
+        for n in ("protocol-native", "client-node", "adapter")
+    ]
+    if settings["eq"] or settings["bass"]:
+        nodes = []
+        for i, f in enumerate(BANDS):
+            gain = (settings["gains"][i] if settings["eq"] else 0) + (
+                [5, 4, 2][i] if settings["bass"] and i < 3 else 0
+            )
+            nodes.append(
+                dict(
+                    type="builtin",
+                    name=f"b{i}",
+                    label="bq_peaking",
+                    control={"Freq": f, "Q": 1.4, "Gain": min(12, gain)},
+                )
+            )
+        links = [{"output": f"b{i}:Out", "input": f"b{i + 1}:In"} for i in range(9)]
+        modules.append(
+            dict(
+                name="libpipewire-module-filter-chain",
+                args={
+                    "node.description": "Onda Equalizer",
+                    "audio.channels": 2,
+                    "audio.position": ["FL", "FR"],
+                    "filter.graph": dict(nodes=nodes, links=links),
+                    "capture.props": {
+                        "node.name": "onda.eq",
+                        "media.class": "Audio/Sink",
+                    },
+                    "playback.props": {
+                        "node.name": "onda.out",
+                        "node.passive": True,
+                        "target.object": sink,
+                    },
+                },
+            )
+        )
+    if settings["guard"]:
+        modules.append(
+            dict(
+                name="libpipewire-module-echo-cancel",
+                args={
+                    "library.name": "aec/libspa-aec-webrtc",
+                    "monitor.mode": True,
+                    "audio.channels": 1,
+                    "audio.position": ["MONO"],
+                    "source.props": {
+                        "node.name": "onda.voice",
+                        "node.description": "Onda Voice",
+                    },
+                    "capture.props": {"node.name": "onda.capture"},
+                    "sink.props": {"node.name": "onda.reference"},
+                },
+            )
+        )
+    return json.dumps(
+        {
+            "context.spa-libs": {
+                "audio.convert.*": "audioconvert/libspa-audioconvert",
+                "support.*": "support/libspa-support",
+                "aec.*": "aec/libspa-aec-webrtc",
+            },
+            "context.modules": modules,
+        }
+    )
+
+
+class Voice:
+    def __init__(self):
+        import numpy as np
+        import onnxruntime as ort
+
+        self.np = np
+        model = Path(__file__).with_name("silero_vad_16k_op15.onnx")
+        if not model.exists():
+            from importlib.util import find_spec
+
+            model = Path(find_spec("silero_vad").origin).parent / "data" / model.name
+        opts = ort.SessionOptions()
+        opts.inter_op_num_threads = opts.intra_op_num_threads = 1
+        self.session = ort.InferenceSession(
+            str(model), opts, providers=["CPUExecutionProvider"]
+        )
+        self.memory = np.zeros((2, 1, 128), np.float32)
+        self.tail = np.zeros(64, np.float32)
+        self.rate = np.array(16000, dtype=np.int64)
+
+    def measure(self, raw):
+        np = self.np
+        data = np.frombuffer(raw, dtype="<i2").astype(np.float32) / 32768
+        signal = np.concatenate([self.tail, data])[None, :]
+        self.tail = data[-64:]
+        probability, self.memory = self.session.run(
+            None, {"input": signal, "state": self.memory, "sr": self.rate}
+        )
+        return max(-90, round(10 * np.log10(float(np.mean(data**2)) + 1e-10))), float(
+            probability.item()
+        )
+
+
+class Gate:
+    def __init__(self):
+        self.count = 0
+        self.until = 0
+
+    def feed(self, db, score, zone, now):
+        self.count = self.count + 1 if zone[0] <= db <= zone[1] and score > 0.65 else 0
+        if self.count >= 4:
+            self.until = now + 2.2
+        return now < self.until
+
+
+async def terminate(p):
+    if p and p.returncode is None:
+        p.terminate()
+        try:
+            await asyncio.wait_for(p.wait(), 2)
+        except asyncio.TimeoutError:
+            p.kill()
+            await p.wait()
+
+
+class Audio:
+    def __init__(self, blue, folder):
+        self.blue = blue
+        self.file = folder / "audio.conf"
+        self.status = {"db": -90, "talking": False, "paused": False}
+        self.worker = self.pipe = self.capture = self.original = self.restore = (
+            self.duck
+        ) = None
+        self.lock = asyncio.Lock()
+
+    async def apply(self, settings):
+        async with self.lock:
+            await self.stop()
+            self.status.pop("error", None)
+            if not (settings["bass"] or settings["eq"] or settings["guard"]):
+                return
+            try:
+                self.original = await run("pactl", "get-default-sink")
+                self.file.write_text(graph(settings, self.original))
+                self.pipe = await asyncio.create_subprocess_exec(
+                    "pipewire", "-c", str(self.file)
+                )
+                if settings["eq"] or settings["bass"]:
+                    await self.wait_node("sinks", "onda.eq")
+                    sinks = json.loads(
+                        await run("pactl", "-f", "json", "list", "sinks")
+                    )
+                    source_index = next(
+                        s["index"] for s in sinks if s["name"] == self.original
+                    )
+                    await run("pactl", "set-default-sink", "onda.eq")
+                    for stream in json.loads(
+                        await run("pactl", "-f", "json", "list", "sink-inputs")
+                    ):
+                        prop = stream.get("properties", {})
+                        if (
+                            stream.get("sink") == source_index
+                            and prop.get("application.process.binary")
+                            and prop.get("application.process.binary") != "pipewire"
+                            and not prop.get("node.name", "").startswith("onda.")
+                        ):
+                            with contextlib.suppress(RuntimeError):
+                                await run(
+                                    "pactl",
+                                    "move-sink-input",
+                                    str(stream["index"]),
+                                    "onda.eq",
+                                )
+                if settings["guard"]:
+                    await self.wait_node("sources", "onda.voice")
+                    vad = await asyncio.to_thread(Voice)
+                    self.capture = await asyncio.create_subprocess_exec(
+                        "parec",
+                        "--device=onda.voice",
+                        "--raw",
+                        "--format=s16le",
+                        "--rate=16000",
+                        "--channels=1",
+                        "--latency-msec=50",
+                        stdout=-1,
+                    )
+                    self.live = settings.copy()
+                    self.worker = asyncio.create_task(self.listen(vad, self.live))
+            except Exception as exc:
+                self.status["error"] = str(exc) or "Audio setup timed out"
+                await self.stop()
+                raise
+
+    async def wait_node(self, kind, node):
+        for _ in range(30):
+            await asyncio.sleep(0.1)
+            if self.pipe.returncode is not None:
+                break
+            if any(
+                line.split()[1:2] == [node]
+                for line in (await run("pactl", "list", "short", kind)).splitlines()
+            ):
+                return
+        raise RuntimeError(
+            "PipeWire could not start "
+            + node
+            + ". Check filter-chain and WebRTC support."
+        )
+
+    async def conversation(self, active, settings):
+        if active:
+            self.status["talking"] = True
+            sink = await run("pactl", "get-default-sink")
+            sinks = json.loads(await run("pactl", "-f", "json", "list", "sinks"))
+            vol = next(s["volume"] for s in sinks if s["name"] == sink)
+            levels = [str(v["value"]) for v in vol.values()]
+            quiet = [str(round(int(v) * 0.28)) for v in levels]
+            self.duck = (sink, levels, quiet)
+            await run("pactl", "set-sink-volume", sink, *quiet)
+            link = self.blue.links.get(settings["headset"])
+            if link and link.state["mode"] in ("ANC", "Adaptive", "Medium", "Low"):
+                self.restore = (link, link.state["mode"])
+                await link.change("mode", "Transparency")
+                self.status["paused"] = True
+        else:
+            if self.duck:
+                sink, levels, quiet = self.duck
+                with contextlib.suppress(Exception):
+                    sinks = json.loads(
+                        await run("pactl", "-f", "json", "list", "sinks")
+                    )
+                    vol = next(s["volume"] for s in sinks if s["name"] == sink)
+                    if all(
+                        abs(int(q) - v["value"]) <= 2
+                        for q, v in zip(quiet, vol.values())
+                    ):
+                        await run("pactl", "set-sink-volume", sink, *levels)
+                self.duck = None
+            if self.restore:
+                link, mode = self.restore
+                if link.state["mode"] == "Transparency":
+                    with contextlib.suppress(Exception):
+                        await link.change("mode", mode)
+                self.restore = None
+            self.status.update(talking=False, paused=False)
+
+    async def listen(self, vad, settings):
+        gate = Gate()
+        try:
+            while True:
+                raw = await asyncio.wait_for(self.capture.stdout.readexactly(1024), 5)
+                db, score = vad.measure(raw)
+                self.status["db"] = db
+                active = gate.feed(db, score, settings["zone"], time.monotonic())
+                if active != self.status["talking"]:
+                    await self.conversation(active, settings)
+        except Exception as exc:
+            self.status["error"] = str(exc) or "Audio capture failed"
+        finally:
+            await self.conversation(False, settings)
+            await terminate(self.capture)
+            self.status["db"] = -90
+
+    async def stop(self):
+        if self.worker:
+            self.worker.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self.worker
+            self.worker = None
+        await terminate(self.capture)
+        if self.pipe:
+            with contextlib.suppress(Exception):
+                if await run("pactl", "get-default-sink") == "onda.eq":
+                    await run("pactl", "set-default-sink", self.original)
+            await terminate(self.pipe)
+            self.pipe = None
