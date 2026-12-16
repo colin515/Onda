@@ -1,3 +1,4 @@
+import { WheelPreview } from "./RadialOverlay";
 import { useState } from "react";
 import { Group, Row, Toggle } from "../components/InsetGroup";
 import { command, useOndaStore, set } from "../store/useOndaStore";
@@ -5,6 +6,7 @@ export function MouseView() {
   const { settings: s, mouse, mice, actions } = useOndaStore((x) => x.state)!;
   const [key, select] = useState("Middle");
   const device = mice[s.mouse];
+  const [preview, showPreview] = useState(false);
   const paths: Record<string, string> = {
     Left: "M80 8Q20 7 20 98H80Z",
     Right: "M80 8Q140 7 140 98H80Z",
@@ -50,14 +52,14 @@ export function MouseView() {
       </Group>
       {!Object.keys(mice).length && (
         <p>
-          Mouse access requires permission to read input devices. See the setup
-          guide for optional input group access.
+          No accessible mouse. Connect a mouse or check input permissions. You
+          can edit and preview the wheel now.
         </p>
       )}
       {mouse.error && (
         <div className="alert">
           {mouse.error}
-          <button onClick={() => command("retry")}>Retry</button>
+          <button onClick={() => command("retry", "mouse")}>Retry</button>
         </div>
       )}
       <div className="mouse">
@@ -75,7 +77,14 @@ export function MouseView() {
             <path
               key={k}
               d={d}
-              onClick={() => select(k)}
+              onClick={() => {
+                select(k);
+                document
+                  .querySelector<HTMLSelectElement>(
+                    'select[aria-label="' + k + '"]',
+                  )
+                  ?.focus();
+              }}
               fill={
                 k === key ? "#3178f8" : k === "Middle" ? "#9ba3b3" : "#edf0f7"
               }
@@ -115,12 +124,31 @@ export function MouseView() {
           ))}
         </div>
       </div>
-      <Group title="Gesture wheel">
+      <div className="between">
+        <h3>Gesture wheel</h3>
+        <button onClick={() => showPreview(true)}>Preview wheel</button>
+      </div>
+      {preview && (
+        <WheelPreview items={s.wheel} close={() => showPreview(false)} />
+      )}
+      <Group>
         <div className="slots">
           {s.wheel.map((a, i) => (
             <label key={i}>
               {["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][i]}
               <select
+                aria-label={
+                  [
+                    "North",
+                    "Northeast",
+                    "East",
+                    "Southeast",
+                    "South",
+                    "Southwest",
+                    "West",
+                    "Northwest",
+                  ][i]
+                }
                 value={a}
                 onChange={(e) =>
                   set(

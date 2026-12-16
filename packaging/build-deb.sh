@@ -60,7 +60,7 @@ fs.writeFileSync(process.argv[2]+'/frontend-licenses',text)
 JS
 cat > "$root/DEBIAN/control" <<META
 Package: onda
-Version: 1.0.0
+Version: 1.0.1
 Architecture: amd64
 Section: sound
 Priority: optional
@@ -73,7 +73,7 @@ Description: Onda headphone studio and desktop audio controls
  detection and programmable mouse gestures for Linux Mint 22.
 META
 ( cd "$root" && find opt usr etc -type f -print0 | sort -z | xargs -0 md5sum >DEBIAN/md5sums )
-name=onda_1.0.0_amd64.deb
+name=onda_1.0.1_amd64.deb
 dpkg-deb --root-owner-group -Zxz -z4 --threads-max=3 --build "$root" "dist/$name"
 [[ $(dpkg-deb -f "dist/$name" Package) == onda ]]
 [[ $(dpkg-deb -f "dist/$name" Architecture) == amd64 ]]

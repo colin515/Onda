@@ -3,7 +3,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { PMREMGenerator } from "three";
 import { useEffect, Component, ReactNode } from "react";
-import { Headphones } from "lucide-react";
+
 import type { Model } from "../../store/useOndaStore";
 import GenericHeadphones from "./GenericHeadphones";
 import AirPodsPro3 from "./AirPodsPro3";
@@ -46,17 +46,25 @@ function Rig({ model }: { model: Model }) {
     </>
   );
 }
-class Fallback extends Component<{ children: ReactNode }> {
+function hasRenderer() {
+  const canvas = document.createElement("canvas");
+  const gl = canvas.getContext("webgl2");
+  gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  return !!gl;
+}
+const canRender = hasRenderer();
+class Fallback extends Component<{ children: ReactNode; model: Model }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
   render() {
-    return this.state.failed ? (
-      <div className="fallback">
-        <Headphones size={84} />
-        WebGL unavailable
-      </div>
+    return !canRender || this.state.failed ? (
+      <img
+        className="still"
+        alt={this.props.model + " headset preview"}
+        src={"./studio/" + this.props.model + ".webp"}
+      />
     ) : (
       this.props.children
     );
@@ -79,7 +87,7 @@ export default function StudioStage({
         </div>
       )}
       <div className="shadow" />
-      <Fallback>
+      <Fallback model={model}>
         <Canvas
           frameloop="demand"
           camera={{ position: [0, 0, 6.6], fov: 34 }}

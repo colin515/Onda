@@ -1,18 +1,18 @@
 # Onda
 
-A Linux Mint 22.x desktop studio for Bluetooth audio, headset controls and mouse gestures. Version 1.0.0 targets **amd64, Cinnamon on X11, PipeWire with WirePlumber and BlueZ**. The package ships Electron, the UI, a Python 3.12 user service, ONNX Runtime and a Silero VAD model. Mint supplies evdev and the desktop services.
+A Linux Mint 22.x desktop studio for Bluetooth audio, headset controls and mouse gestures. Version 1.0.1 targets **amd64, Cinnamon on X11, PipeWire with WirePlumber and BlueZ**. The package ships Electron, the UI, a Python 3.12 user service, ONNX Runtime and a Silero VAD model. Mint supplies evdev and the desktop services.
 
 ## Install
 
 From a directory containing the downloaded installer, run
 
 ```sh
-sudo apt install ./onda_1.0.0_amd64.deb && onda
+sudo apt install ./onda_1.0.1_amd64.deb && onda
 ```
 
 Open Onda from the menu on subsequent launches. The launcher starts the user service. Onda also starts in the tray on login. To turn that off, disable Onda in Startup Applications. To enable the service independently, run `systemctl --user enable --now onda-daemon`. Closing the window hides it. Quit from the tray or with the sidebar power button. Audio Guard can keep running in the background. Turn it off under Audio & Guard to stop listening.
 
-From a clone, `./packaging/install.sh` installs the local build in dist when present. Otherwise it downloads version 1.0.0 and verifies SHA256SUMS. For a private GitHub release it requires a signed-in GitHub CLI with repository access.
+From a clone, `./packaging/install.sh` installs the local build in dist when present. Otherwise it downloads version 1.0.1 and verifies SHA256SUMS. For a private GitHub release it requires a signed-in GitHub CLI with repository access.
 
 ### Mouse permissions
 
@@ -59,3 +59,11 @@ To remove, quit the UI, then run `systemctl --user disable --now onda-daemon` an
 ## References and licensing
 
 Original code uses the MIT license. Third-party components retain their own licenses. See /usr/share/doc/onda, /opt/onda/LICENSE, /opt/onda/LICENSES.chromium.html and Python package metadata. Protocol and filter references include [NT Link packet notes](https://github.com/ncr/omarchy-headphones/blob/main/PROTOCOL.md), [AAP packet notes](https://github.com/olegoonline/airpods-pro-linux), [PipeWire filter chains](https://docs.pipewire.org/page_module_filter_chain.html), [echo cancellation](https://pipewire.pages.freedesktop.org/pipewire/page_module_echo_cancel.html) and [Silero VAD](https://github.com/snakers4/silero-vad).
+
+## Version 1.0.1
+
+The studio shows a still render when WebGL 2 is unavailable. On supported desktops, drag to rotate the 3D models. When multiple devices are connected, the device selector and Guard preference work independently. Under Mouse, choose **Preview wheel** to inspect shortcuts without executing them. Press Escape or Done to return.
+
+The release workflow installs the candidate on an isolated Ubuntu 24.04 runner. It opens the packaged Electron app on X11, exercises the daemon over its authenticated socket, measures ten test tones through PipeWire, injects synthesized speech into a virtual input and tests a virtual pointer if the kernel exposes uinput. It then downloads the published assets and compares the installer with the tested package. The separate installed-release workflow can repeat this on a published version. These tests require a disposable VM. Do not run the installed tests on a personal audio session.
+
+For UI regression testing, start the daemon with isolated XDG_CONFIG_HOME and XDG_RUNTIME_DIR directories, then run `ONDA_DESKTOP_TEST=1 npx electron tests/desktop.cjs` with those same environment variables. The test edits mouse and audio preferences. It saves screenshots to build/screens. With `ONDA_FLAT=1` and Electron's `--disable-webgl` flag it checks the static previews.

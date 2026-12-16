@@ -9,6 +9,14 @@ function SliderPanel({ zone = false }: { zone?: boolean }) {
   const [values, change] = useState(initial);
   const signature = initial.join();
   useEffect(() => change(initial), [signature]);
+  const busy = useOndaStore((s) => s.busy);
+  const error = useOndaStore((s) => s.error);
+  useEffect(() => {
+    if (error && !busy) change(initial);
+  }, [error, busy]);
+  const commit = () => {
+    if (values.join() !== signature) set(key, values);
+  };
   const pct = (n: number) => Math.max(0, 100 + 1.25 * n) + "%";
   const slider = (i: number) => (
     <input
@@ -23,8 +31,9 @@ function SliderPanel({ zone = false }: { zone?: boolean }) {
           n = i ? Math.max(n, values[0] + 3) : Math.min(n, values[1] - 3);
         change(values.map((v, j) => (j === i ? n : v)));
       }}
-      onPointerUp={() => set(key, values)}
-      onKeyUp={() => set(key, values)}
+      onPointerUp={commit}
+      onPointerCancel={() => change(initial)}
+      onKeyUp={commit}
       onBlur={() => {
         if (values.join() !== signature) change(initial);
       }}
@@ -102,6 +111,7 @@ export function AudioGuardView() {
         Only speech inside the selected level range triggers a response. Volume
         returns after two seconds of quiet.
       </p>
+      {a.warning && <p className="alert">{a.warning}</p>}
       {a.error && (
         <div className="alert">
           {a.error} <button onClick={() => command("retry")}>Retry</button>

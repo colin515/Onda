@@ -16,8 +16,11 @@ export function HeadphonesView() {
   const state = useOndaStore((s) => s.state),
     devices = state?.devices.filter((d) => d.audio && d.connected) || [];
   const [preview, choose] = useState(0);
+  const [selected, select] = useState("");
   const device =
-    devices.find((d) => d.id === state?.settings.headset) || devices[0];
+    devices.find((d) => d.id === selected) ||
+    devices.find((d) => d.id === state?.settings.headset) ||
+    devices[0];
   const models = Object.keys(names) as Model[],
     model = device?.model || models[preview];
   const parts =
@@ -27,6 +30,22 @@ export function HeadphonesView() {
   const watch = state?.settings.watch || [];
   return (
     <>
+      {devices.length > 1 && (
+        <div className="between device-choice">
+          <strong>Connected headphones</strong>
+          <select
+            aria-label="Connected headphones"
+            value={device.id}
+            onChange={(e) => select(e.target.value)}
+          >
+            {devices.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="hero">
         <div className="heroTitle">
           <div className="eyebrow">
@@ -73,6 +92,7 @@ export function HeadphonesView() {
             </div>
           </>
         )}
+        <div className="stillLabel">Static preview · WebGL unavailable</div>
         <div className="drag">
           <Rotate3d size={15} />
           Drag to rotate{model === "jabra" ? " · Click boom to pivot" : ""}
@@ -104,7 +124,7 @@ export function HeadphonesView() {
           <Group title="Device settings">
             <Row
               name="Audio Guard headset"
-              info="Use this device for conversation mode."
+              info="Select a headset for transparency during conversations."
             >
               <select
                 aria-label="Guard headset"
@@ -112,11 +132,13 @@ export function HeadphonesView() {
                 onChange={(e) => set("headset", e.target.value)}
               >
                 <option value="">Volume only</option>
-                {devices.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
+                {devices
+                  .filter((d) => d.modes)
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name}
+                    </option>
+                  ))}
               </select>
             </Row>
             {device.modes && (

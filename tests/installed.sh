@@ -24,7 +24,8 @@ for i in {1..30}; do xdotool search --onlyvisible --name '^Onda$' >/dev/null && 
 xdotool search --onlyvisible --name '^Onda$' getwindowgeometry
 kill -0 "$ui"
 echo "PASS packaged app opened on X11"
-timeout 100 /usr/bin/python3.12 -u tests/installed.py
+timeout 120 /usr/bin/python3.12 -u tests/installed.py
+if grep -qE 'TypeError:|Uncaught Error|ReferenceError:' ui.log; then exit 1; fi
 kill -TERM "$daemon"
 wait "$daemon"
 test "$(pactl get-default-sink)" = studio

@@ -36,7 +36,13 @@ type Data = {
   settings: Settings;
   devices: Device[];
   adapters: { id: string; name: string; power: boolean; scanning: boolean }[];
-  audio: { db: number; paused: boolean; talking: boolean; error?: string };
+  audio: {
+    db: number;
+    paused: boolean;
+    warning?: string;
+    talking: boolean;
+    error?: string;
+  };
   mouse: { active: boolean; error?: string };
   mice: Record<string, { name: string; buttons: string[] }>;
   actions: string[];

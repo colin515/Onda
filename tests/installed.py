@@ -14,6 +14,56 @@ def call(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
+async def tones():
+    # Send all ten band centres together at low level. Read the physical
+    # target's monitor, downstream of the processing graph.
+    import numpy as np
+
+    freqs = np.array([31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000])
+    time = np.arange(96000) / 48000
+    samples = np.sum(np.sin(2 * np.pi * time[:, None] * freqs), axis=1) * 700
+    raw = samples.astype("<i2").tobytes()
+    mic = await asyncio.create_subprocess_exec(
+        "parec",
+        "--raw",
+        "--device=studio.monitor",
+        "--rate=48000",
+        "--channels=1",
+        "--format=s16le",
+        "--latency-msec=35",
+        stdout=-1,
+    )
+    read = asyncio.create_task(mic.stdout.read())
+    try:
+        await asyncio.sleep(0.3)
+        player = await asyncio.create_subprocess_exec(
+            "pacat",
+            "--playback",
+            "--raw",
+            "--rate=48000",
+            "--channels=1",
+            "--format=s16le",
+            "--latency-msec=80",
+            stdin=-1,
+        )
+        await asyncio.wait_for(player.communicate(raw), 8)
+        assert player.returncode == 0
+        await asyncio.sleep(0.3)
+    finally:
+        if mic.returncode is None:
+            mic.terminate()
+        data = await asyncio.wait_for(read, 4)
+        await mic.wait()
+    signal = np.frombuffer(data, dtype="<i2")
+    onset = np.flatnonzero(np.abs(signal) > 300)
+    assert len(onset), "No signal on studio monitor"
+    start = onset[0] + 16000
+    frame = signal[start : start + 48000]
+    assert len(frame) == 48000
+    amps = np.abs(np.fft.rfft(frame * np.hanning(len(frame))))[freqs]
+    return amps
+
+
 async def main():
     key = (Path(os.environ["XDG_RUNTIME_DIR"]) / "onda/session").read_bytes()
     async with connect("ws://127.0.0.1:8765", origin="null", proxy=None) as ws:
@@ -36,12 +86,21 @@ async def main():
                     print("PASS", k, value)
                     return reply["state"]
 
+        import numpy as np
+
+        reference = await tones()
         await set_value("zone", [-70, 0])
         await set_value("gains", [-3, -1, 1, 2, 3, 4, 5, 6, 7, 8])
         await set_value("bass", True)
         assert call("pactl", "get-default-sink") == "onda.eq"
+        bass = 20 * np.log10(await tones() / reference)
+        print("Bass response (dB)", bass.round(1))
+        assert bass[0] > 3 and abs(bass[5]) < 1
         await set_value("eq", True)
         await set_value("bass", False)
+        gains = 20 * np.log10(await tones() / reference)
+        print("EQ response (dB)", gains.round(1))
+        assert gains[0] < -1 and gains[5] > 2 and gains[9] > 5
         await set_value("eq", False)
         await asyncio.sleep(0.5)
         assert call("pactl", "get-default-sink") == "studio"
@@ -129,6 +188,15 @@ async def pointer(set_value, receive):
                     if msg.get("state", {}).get("mouse", {}).get("error"):
                         raise AssertionError(msg["state"]["mouse"])
             print("PASS virtual mouse", expected)
+        await set_value("bindings", {**state["settings"]["bindings"], "Back": "Mute"})
+        before = call("pactl", "get-sink-mute", "studio")
+        for value in [1, 0]:
+            device.write(e.EV_KEY, e.BTN_SIDE, value)
+            device.syn()
+        await asyncio.sleep(0.6)
+        assert before != call("pactl", "get-sink-mute", "studio")
+        call("pactl", "set-sink-mute", "studio", "0")
+        print("PASS side button changed output mute")
         await set_value("enabled", False)
 
 

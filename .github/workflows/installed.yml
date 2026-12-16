@@ -1,14 +1,11 @@
 name: Test installed release
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/installed.yml', 'tests/installed.*']
   workflow_dispatch:
     inputs:
       version:
         description: Released version
         required: true
-        default: '1.0.0'
+        default: '1.0.1'
 permissions:
   contents: read
 jobs:
@@ -22,7 +19,7 @@ jobs:
       - name: Fetch release and check SHA-256
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version || '1.0.0' }}
+          VERSION: ${{ inputs.version || '1.0.1' }}
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           gh release download "v$VERSION" -p "onda_${VERSION}_amd64.deb" -p SHA256SUMS
@@ -37,8 +34,4 @@ jobs:
           sudo modprobe uinput || true
           if test -c /dev/uinput; then sudo setfacl -m "u:$USER:rw" /dev/uinput; fi
           export XDG_RUNTIME_DIR=$(mktemp -d)
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            cp /opt/onda/daemon/*.onnx daemon/
-            export ONDA_SERVICE="$PWD/daemon/onda_daemon.py"
-          fi
           xvfb-run -a -s "-screen 0 1440x960x24" dbus-run-session -- bash tests/installed.sh

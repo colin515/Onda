@@ -17,7 +17,7 @@ export function BatteryRing({
             cy="24"
             r="20"
             stroke={n <= 15 ? "#ec8a29" : "#22b978"}
-            strokeLinecap="round"
+            strokeLinecap={n ? "round" : "butt"}
             pathLength="100"
             strokeDasharray={n + " 100"}
           />

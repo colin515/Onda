@@ -106,9 +106,16 @@ export function BluetoothView() {
           <Bluetooth size={40} />
           <h3>No Bluetooth adapter</h3>
           <p>
-            {bluetoothError ||
-              "Connect an adapter and check the Bluetooth service."}
+            {bluetoothError
+              ? "Onda can’t reach the Bluetooth service. Check that BlueZ is running and your account has access."
+              : "Connect an adapter and check the Bluetooth service."}
           </p>
+          {bluetoothError && (
+            <details>
+              <summary>Technical details</summary>
+              <code>{bluetoothError}</code>
+            </details>
+          )}
         </div>
       )}
       {adapters.map((a) => (
