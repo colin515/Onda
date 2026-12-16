@@ -1,6 +1,8 @@
 import { create } from "zustand";
 export type Model = "nothing" | "airpods" | "jabra" | "generic";
 export type Device = {
+  adapter: string;
+  icon?: string;
   id: string;
   address: string;
   name: string;
@@ -19,6 +21,8 @@ export type Device = {
   codecs: Record<string, string>;
   codec?: string;
 };
+export const isHeadset = (d: Device) =>
+  d.audio && !/speaker|audio-card|audio-receiver/.test(d.icon ?? "");
 export type Settings = {
   eq: boolean;
   bass: boolean;
@@ -49,7 +53,15 @@ type Data = {
   bluetoothError: string;
   notice: string;
 };
-type Store = { state?: Data; error: string; busy: number; tab: number };
+type Store = {
+  state?: Data;
+  error: string;
+  busy: number;
+  tab: number;
+  selected?: string;
+  adapter?: string;
+  classic?: boolean;
+};
 export const useOndaStore = create<Store>(() => ({
   tab: 0,
   error: "",

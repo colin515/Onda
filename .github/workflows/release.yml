@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency: onda-v1.0.1
+concurrency: onda-v1.1.0
 jobs:
   verify-and-release:
     permissions:
@@ -34,12 +34,12 @@ jobs:
           python3 -m py_compile daemon/*.py
           npm test
           ./packaging/build-deb.sh
-          dpkg-deb -R dist/onda_1.0.1_amd64.deb "$RUNNER_TEMP/onda"
+          dpkg-deb -R dist/onda_1.1.0_amd64.deb "$RUNNER_TEMP/onda"
           (cd "$RUNNER_TEMP/onda" && md5sum --quiet -c DEBIAN/md5sums)
       - name: Test the installed candidate with virtual audio and input
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ./dist/onda_1.0.1_amd64.deb xvfb xauth espeak-ng acl pipewire-bin
+          sudo apt-get install -y -qq ./dist/onda_1.1.0_amd64.deb xvfb xauth espeak-ng acl pipewire-bin
           sudo dpkg -V onda
           sudo modprobe uinput || true
           if test -c /dev/uinput; then sudo setfacl -m "u:$USER:rw" /dev/uinput; fi
@@ -51,13 +51,13 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           (cd dist && sha256sum -c SHA256SUMS)
-          gh release create v1.0.1 dist/onda_1.0.1_amd64.deb dist/SHA256SUMS \
-            --target "$GITHUB_SHA" --title "Onda v1.0.1 — Linux Mint Release" \
-            --notes "Fix simultaneous EQ and Audio Guard, add a static fallback for desktops without WebGL, preview gesture shortcuts and improve headset status."
+          gh release create v1.1.0 dist/onda_1.1.0_amd64.deb dist/SHA256SUMS \
+            --target "$GITHUB_SHA" --title "Onda v1.1.0 — Linux Mint Release" \
+            --notes "Open directly in the full-width Bluetooth portal. Scan, pair and manage devices side by side, see active headset batteries and jump to device controls. A compact top bar and a new dark interface extend across the studio, gestures and audio controls."
       - name: Download published assets and compare with the tested candidate
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v1.0.1 --dir "$RUNNER_TEMP/published" -p "*.deb" -p SHA256SUMS
+          gh release download v1.1.0 --dir "$RUNNER_TEMP/published" -p "*.deb" -p SHA256SUMS
           (cd "$RUNNER_TEMP/published" && sha256sum -c SHA256SUMS)
-          cmp dist/onda_1.0.1_amd64.deb "$RUNNER_TEMP/published/onda_1.0.1_amd64.deb"
+          cmp dist/onda_1.1.0_amd64.deb "$RUNNER_TEMP/published/onda_1.1.0_amd64.deb"

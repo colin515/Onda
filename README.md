@@ -1,18 +1,18 @@
 # Onda
 
-A Linux Mint 22.x desktop studio for Bluetooth audio, headset controls and mouse gestures. Version 1.0.1 targets **amd64, Cinnamon on X11, PipeWire with WirePlumber and BlueZ**. The package ships Electron, the UI, a Python 3.12 user service, ONNX Runtime and a Silero VAD model. Mint supplies evdev and the desktop services.
+A Linux Mint 22.x desktop studio for Bluetooth audio, headset controls and mouse gestures. Version 1.1.0 targets **amd64, Cinnamon on X11, PipeWire with WirePlumber and BlueZ**. The package ships Electron, the UI, a Python 3.12 user service, ONNX Runtime and a Silero VAD model. Mint supplies evdev and the desktop services.
 
 ## Install
 
 From a directory containing the downloaded installer, run
 
 ```sh
-sudo apt install ./onda_1.0.1_amd64.deb && onda
+sudo apt install ./onda_1.1.0_amd64.deb && onda
 ```
 
-Open Onda from the menu on subsequent launches. The launcher starts the user service. Onda also starts in the tray on login. To turn that off, disable Onda in Startup Applications. To enable the service independently, run `systemctl --user enable --now onda-daemon`. Closing the window hides it. Quit from the tray or with the sidebar power button. Audio Guard can keep running in the background. Turn it off under Audio & Guard to stop listening.
+Open Onda from the menu on subsequent launches. The launcher starts the user service. Onda also starts in the tray on login. To turn that off, disable Onda in Startup Applications. To enable the service independently, run `systemctl --user enable --now onda-daemon`. Closing the window hides it. Quit from the tray or with the power button in the top bar. Audio Guard can keep running in the background. Turn it off under Audio & Guard to stop listening.
 
-From a clone, `./packaging/install.sh` installs the local build in dist when present. Otherwise it downloads version 1.0.1 and verifies SHA256SUMS. For a private GitHub release it requires a signed-in GitHub CLI with repository access.
+From a clone, `./packaging/install.sh` installs the local build in dist when present. Otherwise it downloads version 1.1.0 and verifies SHA256SUMS. For a private GitHub release it requires a signed-in GitHub CLI with repository access.
 
 ### Mouse permissions
 
@@ -22,7 +22,7 @@ Select a physical mouse and turn on remapping. A tap on a wheel binding preserve
 
 ## Listening
 
-- In Bluetooth, enable the adapter, scan, pair, and approve any prompts in your desktop Bluetooth agent. Classic discovery requests BR/EDR for dual-mode devices. Use Details to trust, forget or change a device. Scans expire after 45 seconds. For paired and trusted headsets you can opt into reconnect on the Headphones page. Manual disconnect disables that preference.
+- In Bluetooth, enable the adapter, scan, pair, and approve any prompts in your desktop Bluetooth agent. Classic discovery requests BR/EDR for dual-mode devices. Click a device name to trust, forget or change a device. Scans expire after 45 seconds. For paired and trusted headsets you can opt into reconnect on the Headphones page. Manual disconnect disables that preference.
 - When disconnected, the studio previews four original procedural models. Drag to orbit and click the Jabra microphone to pivot it. With a connected headset, only reported battery data appears. A dash indicates missing telemetry.
 - Nothing Ear (a) uses NT Link on RFCOMM 15. AirPods Pro uses AAP on L2CAP PSM 0x1001. These unofficial controls depend on firmware, Bluetooth permissions and kernel support. A device may connect for music without exposing its control channel. Jabra Evolve 65 uses the audio profiles exposed by PipeWire. Profiles and codecs depend on the adapter and negotiated capabilities.
 - Bass boost and the ten-band EQ route playback through a temporary stereo filter. Positive gains can clip. Start at low volume. After changing physical outputs, toggle processing to bind the graph to the new sink. Applications with explicit output routing may need manual selection of Onda Equalizer.
@@ -59,6 +59,10 @@ To remove, quit the UI, then run `systemctl --user disable --now onda-daemon` an
 ## References and licensing
 
 Original code uses the MIT license. Third-party components retain their own licenses. See /usr/share/doc/onda, /opt/onda/LICENSE, /opt/onda/LICENSES.chromium.html and Python package metadata. Protocol and filter references include [NT Link packet notes](https://github.com/ncr/omarchy-headphones/blob/main/PROTOCOL.md), [AAP packet notes](https://github.com/olegoonline/airpods-pro-linux), [PipeWire filter chains](https://docs.pipewire.org/page_module_filter_chain.html), [echo cancellation](https://pipewire.pages.freedesktop.org/pipewire/page_module_echo_cancel.html) and [Silero VAD](https://github.com/snakers4/silero-vad).
+
+## Version 1.1.0
+
+Onda opens on Bluetooth. Select an adapter if you have more than one, then use **Scan devices**. Try **Classic only** for headsets that appear twice or fail to pair. Click a device name to see trust, profile, codec and pairing options. The main panel shows connected headphones and their reported battery levels. Choose **Device controls** to adjust that headset. Use the top bar to switch between Bluetooth, the headphone studio, mouse gestures and audio settings. Space Grotesk is bundled for offline use under the SIL Open Font License.
 
 ## Version 1.0.1
 

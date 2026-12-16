@@ -88,7 +88,7 @@ else {
       minHeight: 680,
       show: false,
       frame: false,
-      backgroundColor: "#f7f8fa",
+      backgroundColor: "#0c0c0c",
       webPreferences: prefs,
     });
     overlay = new BrowserWindow({

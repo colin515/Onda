@@ -70,8 +70,8 @@ export function MouseView() {
             width="120"
             height="202"
             rx="60"
-            fill="#fafafa"
-            stroke="#ccd1dc"
+            fill="#262626"
+            stroke="#777"
           />
           {Object.entries(paths).map(([k, d]) => (
             <path
@@ -86,9 +86,9 @@ export function MouseView() {
                   ?.focus();
               }}
               fill={
-                k === key ? "#3178f8" : k === "Middle" ? "#9ba3b3" : "#edf0f7"
+                k === key ? "#ee3228" : k === "Middle" ? "#878787" : "#414141"
               }
-              stroke="#c6ccda"
+              stroke="#868686"
             >
               <title>{k}</title>
             </path>

@@ -155,6 +155,7 @@ class Bluez:
                 icon = p.get("Icon", "")
                 d.update(
                     adapter=p["Adapter"],
+                    icon=icon,
                     model=model,
                     connected=p.get("Connected", False),
                     paired=p.get("Paired", False),

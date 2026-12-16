@@ -60,7 +60,7 @@ fs.writeFileSync(process.argv[2]+'/frontend-licenses',text)
 JS
 cat > "$root/DEBIAN/control" <<META
 Package: onda
-Version: 1.0.1
+Version: 1.1.0
 Architecture: amd64
 Section: sound
 Priority: optional
@@ -68,12 +68,12 @@ Maintainer: Onda contributors <266505502+colin515@users.noreply.github.com>
 Installed-Size: $(du -sk "$root" | cut -f1)
 Depends: python3.12, python3-evdev, bluez, pipewire, pipewire-pulse, wireplumber, libspa-0.2-modules, libspa-0.2-bluetooth, pulseaudio-utils, playerctl, xdotool, systemd, udev, libasound2t64, libatk-bridge2.0-0t64, libgtk-3-0t64, libnss3, libgbm1, libxss1, libxtst6, libnotify4, libgomp1, libdrm2, libxkbcommon0, libx11-xcb1
 Recommends: libayatana-appindicator3-1
-Description: Onda headphone studio and desktop audio controls
+Description: Onda Bluetooth portal and desktop audio controls
  Bluetooth and headset settings, PipeWire audio processing, local voice
  detection and programmable mouse gestures for Linux Mint 22.
 META
 ( cd "$root" && find opt usr etc -type f -print0 | sort -z | xargs -0 md5sum >DEBIAN/md5sums )
-name=onda_1.0.1_amd64.deb
+name=onda_1.1.0_amd64.deb
 dpkg-deb --root-owner-group -Zxz -z4 --threads-max=3 --build "$root" "dist/$name"
 [[ $(dpkg-deb -f "dist/$name" Package) == onda ]]
 [[ $(dpkg-deb -f "dist/$name" Architecture) == amd64 ]]

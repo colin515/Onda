@@ -1,6 +1,13 @@
 import { lazy, Suspense, useState } from "react";
 import { ChevronLeft, ChevronRight, Bluetooth, Rotate3d } from "lucide-react";
-import { useOndaStore, go, set, command, Model } from "../store/useOndaStore";
+import {
+  useOndaStore,
+  go,
+  set,
+  command,
+  isHeadset,
+  Model,
+} from "../store/useOndaStore";
 import { BatteryRing } from "../components/BatteryRing";
 import { Group, Row, Toggle } from "../components/InsetGroup";
 import { SegmentedPill } from "../components/SegmentedPill";
@@ -14,9 +21,9 @@ const names = {
 };
 export function HeadphonesView() {
   const state = useOndaStore((s) => s.state),
-    devices = state?.devices.filter((d) => d.audio && d.connected) || [];
+    devices = state?.devices.filter((d) => isHeadset(d) && d.connected) || [];
   const [preview, choose] = useState(0);
-  const [selected, select] = useState("");
+  const selected = useOndaStore((s) => s.selected);
   const device =
     devices.find((d) => d.id === selected) ||
     devices.find((d) => d.id === state?.settings.headset) ||
@@ -36,7 +43,9 @@ export function HeadphonesView() {
           <select
             aria-label="Connected headphones"
             value={device.id}
-            onChange={(e) => select(e.target.value)}
+            onChange={(e) =>
+              useOndaStore.setState({ selected: e.target.value })
+            }
           >
             {devices.map((d) => (
               <option key={d.id} value={d.id}>
@@ -104,7 +113,7 @@ export function HeadphonesView() {
             name="Connect your headphones"
             info="Pair a Bluetooth audio device to see battery levels and controls."
           >
-            <button className="primary" onClick={() => go(1)}>
+            <button className="primary" onClick={() => go(0)}>
               <Bluetooth size={16} />
               Open Bluetooth
             </button>

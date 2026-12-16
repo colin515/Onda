@@ -62,6 +62,10 @@ async function run() {
   const ui = path.join(root, "ui/index.html");
   await win.loadFile(ui);
   await check('document.body.innerText.includes("Service online")');
+  await check(
+    'document.querySelector(".nav.active")?.innerText === "Bluetooth" && !!document.querySelector(".portal")',
+  );
+  await nav(1);
   const flat = process.env.ONDA_FLAT === "1";
   for (const name of ["Studio", "Nothing", "AirPods", "Jabra"]) {
     if (name !== "Studio") await click(".right");

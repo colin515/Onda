@@ -11,19 +11,19 @@ export function BatteryRing({
     <div className="battery">
       <div>
         <svg width="48" height="48" viewBox="0 0 48 48">
-          <circle cx="24" cy="24" r="20" stroke="#e8ebef" />
+          <circle cx="24" cy="24" r="20" stroke="#ffffff26" />
           <circle
             cx="24"
             cy="24"
             r="20"
-            stroke={n <= 15 ? "#ec8a29" : "#22b978"}
+            stroke={n <= 15 ? "#ff6158" : "#efefef"}
             strokeLinecap={n ? "round" : "butt"}
             pathLength="100"
             strokeDasharray={n + " 100"}
           />
         </svg>
         {cell?.[1] ? (
-          <Zap size={18} fill="#22b978" color="#22b978" />
+          <Zap size={18} fill="#efefef" color="#efefef" />
         ) : (
           label[0]
         )}

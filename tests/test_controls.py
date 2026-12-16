@@ -45,6 +45,14 @@ class Controls(unittest.IsolatedAsyncioTestCase):
         await self.b.refresh([])
         self.b.call.reset_mock()
 
+    async def test_portal_device_metadata(self):
+        self.raw[self.d]["org.bluez.Device1"]["Icon"] = Variant("s", "audio-headset")
+        await self.b.refresh([])
+        device = self.b.devices[self.d]
+        self.assertEqual(device["adapter"], self.a)
+        self.assertEqual(device["icon"], "audio-headset")
+        self.assertTrue(device["audio"])
+
     async def test_pair_and_forget(self):
         await self.b.action(self.a, "scan", "auto")
         await self.b.action(self.d, "pair", None)
