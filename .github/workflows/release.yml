@@ -8,18 +8,19 @@ permissions:
   contents: read
 concurrency: onda-v1.0.0
 jobs:
-  verify:
+  verify-and-release:
+    permissions:
+      contents: write
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: npm
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: npm ci
@@ -37,21 +38,6 @@ jobs:
           (cd "$RUNNER_TEMP/onda" && md5sum --quiet -c DEBIAN/md5sums)
           sudo apt-get update
           sudo apt-get install --simulate ./dist/onda_1.0.0_amd64.deb
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mint
-          path: dist/
-          retention-days: 5
-  release:
-    needs: verify
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: mint
-          path: dist
       - name: Publish installer and checksum
         env:
           GH_TOKEN: ${{ github.token }}
